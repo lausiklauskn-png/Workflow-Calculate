@@ -525,7 +525,21 @@
     var mb = document.querySelector("[data-bed-mb]"); if (mb) mb.textContent = BED.gesamt > 0 ? " · " + bedMb(BED.geladen) + " / " + bedMb(BED.gesamt) + " MB" : "";
     var o = document.querySelector("[data-bed-ordnet]"); if (o) o.textContent = BED.ordnet.i + " von " + BED.ordnet.n;
   }
-  function bedStarten() {
+  /* Eingeschaltet bleibt eingeschaltet (Klaus 2026-12-25): gemerkt in den Einstellungen der Suche (`suche.bedeutung`). Beim nächsten Öffnen geht es
+     von selbst weiter, aber NUR, wenn das Modell schon auf dem Gerät liegt; sonst steht der Knopf da. Ungefragt wird es nie geladen. */
+  function bedModellDa() {
+    if (!window.caches) return Promise.resolve(false);
+    return window.caches.has("transformers-cache").then(function (da) { return da ? window.caches.open("transformers-cache").then(function (c) { return c.keys(); }) : []; })
+      .then(function (l) { return l.some(function (r) { return /multilingual-e5-small\/.*\.onnx/.test(r.url); }); }).catch(function () { return false; });
+  }
+  function bedWeitermachen() {
+    if (BED.geprueft || BED.zustand !== "aus" || suEinst().bedeutung !== true) return;
+    BED.geprueft = true;
+    bedModellDa().then(function (da) { if (da && BED.zustand === "aus" && suEinst().bedeutung === true) bedStarten(true); });
+  }
+  function bedAus() { suEinst().bedeutung = false; einstSpeichern(); BED.zustand = "aus"; BED.erg = null; BED.frage = ""; suErgebnis(); }
+  function bedStarten(still) {
+    still = still === true; BED.still = still;
     BED.zustand = "laedt"; BED.fehler = ""; BED.dateien = new Map(); BED.prozent = null; BED.geladen = 0; BED.gesamt = 0; BED.ordnet = { i: 0, n: 0 }; suErgebnis();
     if (!BED.lauscher) { BED.lauscher = function (ev) { if (BED.zustand !== "laedt") return; var st = WFP.Bedeutung.ladeStand(BED.dateien, (ev && ev.detail) || {}); BED.prozent = st.prozent; BED.geladen = st.geladen; BED.gesamt = st.gesamt; bedBalken(); }; window.addEventListener("sbkim:embedding-progress", BED.lauscher); }
     /* Modell vom eigenen Server (Klaus 2026-10-13, gemessen: family-projekt.de/models/ liefert es mit CORS);
@@ -535,8 +549,9 @@
       .then(function () { return window.SbkimMatch ? null : skriptLaden("vendor/sbkim/04_match.js?v=1"); })
       .then(function () { return window.SbkimEmbedding.init(); })
       .then(function () { BED.zustand = "ordnet"; suErgebnis(); return bedEinordnen(); })
-      .then(function () { BED.zustand = "bereit"; suErgebnis(); },
-        function (e) { BED.zustand = "fehler"; BED.fehler = String((e && e.message) || e).slice(0, 160); suErgebnis(); });
+      .then(function () { BED.zustand = "bereit"; if (suEinst().bedeutung !== true) { suEinst().bedeutung = true; einstSpeichern(); } suErgebnis(); },
+        function (e) { if (still) { BED.zustand = "aus"; suErgebnis(); return; }   /* von selbst gestartet (z. B. offline): der Knopf steht wieder da, keine Fehlermeldung */
+          BED.zustand = "fehler"; BED.fehler = String((e && e.message) || e).slice(0, 160); suErgebnis(); });
   }
   /* Woher kam das Modell? (Klaus 2026-10-13: „Ja“ — sonst sieht man es am Tablet nicht) */
   function bedQuelle() {
@@ -549,17 +564,19 @@
   window.__wcBedQuelle = bedQuelle; /* Probe-Brücke */
   function suBedeutungLeiste() {
     var z = BED.zustand, l = h("div", { class: "su-bed", "data-bed-zustand": z });
+    if (z === "aus") bedWeitermachen();
     if (z === "aus") l.append(knopf("🧠 Auch nach Bedeutung suchen", function () {
       if (!confirm("Suche nach Bedeutung: einmalig wird ein Sprachmodell (rund 135 MB) geladen — von family-projekt.de, nur wenn das nicht antwortet von Hugging Face; das Programm dazu von jsDelivr. Deine Angebote, Kunden und Fragen bleiben auf dem Gerät. Laden?")) return;
       bedStarten(); }, "klein", { id: "bed-an" }));
+    else if (BED.still && (z === "laedt" || z === "ordnet")) l.append(h("span", { class: "klein gedaempft", "data-bed-still": "", text: "🧠 Bedeutung startet …" }));
     else if (z === "laedt" || z === "ordnet") {
       l.append(z === "laedt" ? h("span", { class: "klein" }, "🧠 Modell lädt … ", h("b", { "data-bed-prozent": "" }), h("span", { class: "gedaempft", "data-bed-mb": "" }))
         : h("span", { class: "klein" }, "🧠 ordnet die Produkte ein … ", h("b", { "data-bed-ordnet": "" })),
         h("div", { class: "fortschritt", "data-bed-balken": z }, h("i", { style: "width:0%" })));
       setTimeout(bedBalken, 0);
     }
-    else if (z === "bereit") l.append(h("span", { class: "klein gedaempft", "data-bed-quelle": bedQuelle().kurz, text: "🧠 Bedeutung an · " + BED.vek.size + " Produkte" + bedQuelle().text }));
-    else l.append(h("span", { class: "klein", text: "🧠 ging nicht: " + BED.fehler + " " }), knopf("↻ Nochmal", bedStarten, "klein"));
+    else if (z === "bereit") l.append(h("span", { class: "klein gedaempft", "data-bed-quelle": bedQuelle().kurz, text: "🧠 Bedeutung an · " + BED.vek.size + " Produkte" + bedQuelle().text }), knopf("Ausschalten", bedAus, "klein", { id: "bed-aus" }));
+    else l.append(h("span", { class: "klein", text: "🧠 ging nicht: " + BED.fehler + " " }), knopf("↻ Nochmal", function () { bedStarten(); }, "klein"));
     return l;
   }
   function suBedeutungTreffer(q, gezeigt) {

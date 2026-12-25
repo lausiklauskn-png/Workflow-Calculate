@@ -817,6 +817,27 @@ try {
     await q.fill("#suche-feld", "Henkelgefäß für den Kaffee"); await q.dispatchEvent("#suche-feld", "input");
     await q.waitForSelector('[data-su-bed-treffer="tasse"]', { timeout: 5000 }).catch(() => {});
     ok("BEDEUTUNG: ohne Wort-Treffer findet die Bedeutung die Tasse („ähnlich“ unter den Karten)", await q.locator('[data-su-bed-treffer="tasse"]').count() === 1);
+    /* Eingeschaltet bleibt eingeschaltet (Klaus 2026-12-25), aber nie ungefragt laden. Der Stub ist hier fest: die SBKIM-Kette lädt sonst das echte Modul 03 darüber. */
+    await ctx.addInitScript(() => {
+      window.__init = 0;
+      const vek = (t) => Float32Array.from([/tasse|henkel|kaffee|becher/i.test(t) ? 1 : 0, 0.2]);
+      const fest = { SbkimEmbedding: { init: () => { window.__init++; return localStorage.getItem("probe_kaputt") ? Promise.reject(new Error("offline")) : Promise.resolve(); }, embedPassageBatch: (l) => Promise.resolve(l.map(vek)), embedQuery: (t) => Promise.resolve(vek(t)), getModelSource: () => "local", getModelRoot: () => "/models/" },
+        SbkimMatch: { match: (a, b) => a.reduce((s, x, i) => s + x * b[i], 0) } };
+      for (const k of Object.keys(fest)) Object.defineProperty(window, k, { get: () => fest[k], set: () => {}, configurable: true });
+    });
+    let dialoge = 0; q.on("dialog", (d) => { dialoge++; d.dismiss().catch(() => {}); });
+    const neu = async () => { await q.goto(url); await q.waitForSelector("body[data-bereit]"); await q.waitForSelector("[data-bed-zustand]"); await q.waitForTimeout(700);
+      return q.evaluate(() => ({ zustand: document.querySelector("[data-bed-zustand]").dataset.bedZustand, init: window.__init, knopf: !!document.getElementById("bed-an") })); };
+    const gemerkt = await q.evaluate(() => JSON.parse(localStorage.getItem("workflowcalculate_einstellungen")).suche.bedeutung);
+    const ohneModell = await neu();
+    ok("GEMERKT: ohne Modell auf dem Gerät lädt nichts von selbst, der Knopf steht da", gemerkt === true && ohneModell.zustand === "aus" && ohneModell.init === 0 && ohneModell.knopf, { gemerkt, ohneModell });
+    await q.evaluate(async () => { const c = await caches.open("transformers-cache"); await c.put("https://family-projekt.de/models/Xenova/multilingual-e5-small/onnx/model_quantized.onnx", new Response("x")); });
+    const mitModell = await neu();
+    ok("GEMERKT: liegt das Modell da, ist die Bedeutung nach dem Neuladen wieder an, ohne Frage", mitModell.zustand === "bereit" && mitModell.init === 1 && dialoge === 0, { mitModell, dialoge });
+    await q.evaluate(() => localStorage.setItem("probe_kaputt", "1")); const kaputt = await neu(); await q.evaluate(() => localStorage.removeItem("probe_kaputt"));
+    ok("GEMERKT: geht der stille Start nicht, steht wieder der Knopf da, keine Fehlermeldung", kaputt.zustand === "aus" && kaputt.init === 1 && kaputt.knopf, kaputt);
+    await neu(); await tippe(q, "#bed-aus", "Bedeutung ausschalten"); const aus = await neu();
+    ok("GEMERKT: „Ausschalten“ gilt auch nach dem Neuladen", aus.zustand === "aus" && aus.init === 0, aus);
     /* ?q= aus Tomys Hub / WorkFloh */
     await q.goto(url + "?q=" + encodeURIComponent("Der Kunde möchte 20 Caps mit Logo bestickt")); await q.waitForSelector("body[data-bereit]");
     ok("LINK: ?q= belegt die Frage vor und sucht sofort", (await q.inputValue("#suche-feld")) === "Der Kunde möchte 20 Caps mit Logo bestickt" && (await q.locator('[data-su-karte="cap_stick"] [data-su-menge]').inputValue().catch(() => "")) === "20");
