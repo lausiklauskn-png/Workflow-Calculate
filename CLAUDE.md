@@ -132,6 +132,9 @@ Fremdfertigung (2026-10-12): am Verfahren `vorhanden` (fehlt = da), an der Vorla
   (sonst stünde „Kugelschreiber (Zukauf, nur 500)“ vor dem eigenen Kuli). Gezeigt: bis 4 Karten ab halber Punktzahl des besten;
   Produkte aus noch nicht geholten Gebieten klein als „Auch möglich: … ＋ Gebiet“.
   ⚠ Punkte (1 je Wort, 0,6 Teilwort, +0,5 erkannt, Lernen bis 3, „passt nicht“ × 1,5) sind **gewählt, nicht gemessen**.
+  **Bedeutung bleibt an** (Klaus 2026-12-25): gemerkt als `suche.bedeutung` in den Einstellungen. Nach dem Neuladen startet sie still, aber nur, wenn das Modell
+  im Vorrat `transformers-cache` liegt; fehlt es, steht der Knopf da (nie ungefragt laden). Scheitert der stille Start, ebenso, ohne Fehlermeldung. „Ausschalten“ gilt
+  über das Neuladen hinaus. Proben „GEMERKT: …“, Gegenprobe „BED-GEMERKT: …“ (5). Am Gerät ungeprüft.
 - **⇅ Daten** (Klaus: „eigener Reiter“, „zwei Knöpfe“): Sicherung (dieselbe Karte wie in den Einstellungen), CSV „intern, mit Kunde“
   und „ohne Kundendaten“ (ohne Titel und Positions-Text — dort stehen oft Namen), Tabelle einlesen mit Vorschau. XLSX wird nicht
   gelesen und das gesagt. KI-Zuordnung nur über `ki-anfrage.js` (prüfen, verdecken, `findLeak`, einmal anhalten); gilt nur, wenn
