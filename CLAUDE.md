@@ -26,7 +26,7 @@ unterscheiden), Violett = intern wie dort.
 | `assets/kern/anfrage.js` | **Anfrage lesen** (2026-10-12): E-Mail-Text oder `.eml` → Absender, Kundennummer, Mengen, Maße, Farben, Produkte; Kunde finden (Nr. > E-Mail > Firmen-Domain > Name); alte Angebote nach **Ähnlichkeit** (gleicher Kunde 45 · gleiche Produkte 30 · Wörter 20 · Menge 5), Suche; **Entwurf** aus dem nächstliegenden (≥ 40 %) oder aus den erkannten Produkten. Offline, ohne KI |
 | `assets/kern/mail.js` | **byte-1:1 aus Workflow-Needs** (`c46c753`), SHA in `tests/kern.mjs` — `.eml` lesen (RFC 2047, multipart, base64, QP; HTML nur als Text). Nie hier abwandeln |
 | `assets/kern/ki-anfrage.js` | **Anfrage mit KI lesen** (freiwillig, eigener Schlüssel): prüfen (`PrueferMail`) → einmal anhalten bei Anweisung an eine KI / verstecktem Text → verdecken (Modul 25 + eigene Muster: Kundennummer, Telefon, Straße, PLZ+Ort, „600 €“) → `findLeak` → senden (nur verdeckter Text + Vorlagen ohne Preise) → nur übernehmen, was als Zitat wörtlich im Text steht und die Menge trägt. Der Kunde kommt nie von der KI |
-| `vendor/maske/` · `assets/maske-laden.mjs` | **die Maske der Familienakte** (`lib/maske.ts` @ `1cb5726`), nur Typen entfernt, Pin `HERKUNFT.json`, nur über `tools/maske-nachziehen.mjs`. **Nie hier abwandeln**, Lücken an die Quelle melden |
+| `vendor/maske/` · `assets/maske-laden.mjs` | **die Maske der Familienakte** (`lib/maske.ts` @ `a8fdcfc`), nur Typen entfernt, Pin `HERKUNFT.json`, nur über `tools/maske-nachziehen.mjs`. **Nie hier abwandeln**, Lücken an die Quelle melden |
 | `modules/25_pseudonym.js` | **Sage-Modul 25 byte-1:1** (über Workflow-Needs, Sage `df54f0c`), SHA in `tests/kern.mjs`. Nie hier abwandeln |
 | `assets/kern/pruefer-mail.js` | **byte-1:1 aus Workflow-PDF** (dort aus dem Auslieferungsprüfer, gleich in Mein-WorkFloh), SHA in `tests/kern.mjs`. Nie hier abwandeln |
 | `assets/kern/unterlagen.js` | **Unterlagen am Angebot** (2026-10-12): je Position Entwurf / fertiges Produkt (Bilder, Ansichten), Dateien (Corel, PSD, AI, PDF …, ≤ 50 MB, Byte für Byte) und Links; „angenommen“ am gestellten Angebot; an WorkFloh mit (Klaus' Ja), nie aufs Kundenblatt; „★ als Beispiel in die Vorlage“ |
@@ -263,6 +263,5 @@ Klaus: „Workflow Needs und Calculate zu einer APK und einer Windows-Version ba
 - „unklar“ und verworfene Zeilen zeigen dem Menschen den Klartext.
 - Probe `tests/kern.mjs` „MASKE“, zehn Gegenproben, `node tests/messung-maske.mjs 1500 <Startzahl>` (lauter verschiedene erfundene Anfragen): alles muss 0 sein, **bei jeder Änderung mit
   mehreren Startzahlen**.
-- ⚠ Lesbar bleiben kann ein Name ohne jeden Zusammenhang, ein Vorname allein, ein fremder Firmenname und Text in anderen Sprachen; eine Kundennummer in einer Tabelle nur unter ihrer
-  Überschrift, bis die Quelle nachgezogen ist. Die Preis-Recherche schickt weiter Vorlagen- und Materialnamen, wie sie heißen.
+- ⚠ Lesbar bleiben kann ein Name ohne jeden Zusammenhang, ein Vorname allein, ein fremder Firmenname und Text in anderen Sprachen. Die Preis-Recherche schickt weiter Vorlagen- und Materialnamen, wie sie heißen.
 - BookLedgerPro legt über `apps/blp-bruecke.js` seine eigene Maske davor; beim Nachziehen dort `smoke_apps` laufen lassen.

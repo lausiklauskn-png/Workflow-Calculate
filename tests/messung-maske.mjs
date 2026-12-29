@@ -18,6 +18,7 @@ const WARE = ["Tassen", "T-Shirts", "Aufkleber", "Schilder", "Kugelschreiber", "
 const satz = (m, w) => eins([`Wir brauchen ${m} ${w} in ${eins(FARBE)}.`, `Bitte ein Angebot über ${m} Stück ${w}.`, `${m} ${w}, einseitig bedruckt`, `${w}: ${m} Stk.`, `Anfrage ${w}, Menge ${m}`, `${m} x ${w} ${ganz(5, 90)} x ${ganz(5, 90)} cm`]);
 const RAND = [
   (p) => [`Rückfragen bitte an Frau ${p.v} ${p.n}.`, [p.v, p.n]], (p) => [`Abholung durch Herrn ${p.n}.`, [p.n]], (p) => [`Ansprechpartner: ${p.v} ${p.n}`, [p.v, p.n]], (p) => { const t = eins([" | ", "; ", " – ", "\t"]), k = eins([["Größe"], ["Shirtgröße", "Menge"], ["Menge", "Größe"], ["Rückennummer", "Größe"]]); return [[eins(["Name", "Spieler", "Vorname Name"]), ...k].join(t) + "\n" + [`${p.v} ${p.n}`, ...k.map((x) => (/röße/.test(x) ? "XL" : "2"))].join(t), [p.v, p.n]]; },
+  (p) => { const t = eins([" | ", "; ", " – ", "\t"]), nr = String(ganz(10000000, 99999999)), k = eins(["Kundennummer", "Kunden-Nr.", "Kundennr"]); return [`Name${t}${k}\n${p.v} ${p.n}${t}${nr}`, [p.v, p.n, nr]]; },
   (p) => [`Mit freundlichen Grüßen\n${p.v} ${p.n}`, [p.v, p.n]], (p) => [`Sehr geehrte Frau ${p.n},`, [p.n]], (p) => [`Tel. 04321 ${ganz(100000, 999999)}, ${p.v.toLowerCase().replace(/[^a-z]/g, "")}@beispiel.example`, ["04321", "beispiel.example"]],
   () => { const s = eins(STRASSE), h = ganz(1, 99), plz = ganz(20000, 25999), o = eins(ORT); return [`Lieferung an ${s} ${h}, ${plz} ${o}`, [`${s} ${h}`, String(plz)]]; },
 ];

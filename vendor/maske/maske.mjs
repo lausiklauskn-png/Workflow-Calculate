@@ -569,6 +569,8 @@ const SPALTE                          = [
   [/^(?:stra(?:ß|ss)e(?:\s*(?:,|und|u\.|\/|\+)?\s*(?:haus-?)?(?:nummer|nr\.?))?|anschrift|adresse)$/i, "ADRESSE"], [/^(?:wohnort|ort|plz|postleitzahl|plz[\s,/]+(?:wohn)?ort)$/i, "ORT"],
   [/^(?:telefon(?:nummer|nr\.?)?|tel\.?|mobil(?:nummer)?|handy(?:nummer)?|rufnummer)$/i, "TELEFON"],
   [/^(?:steuer-?id|identifikationsnummer|versicherungs-?(?:nummer|nr\.?)|versicherten-?(?:nummer|nr\.?)|(?:sv|rv|kv)-?(?:nummer|nr\.?)|mitglieds-?(?:nummer|nr\.?)|personal-?(?:nummer|nr\.?)|pers\.-?nr\.?|konto(?:nummer)?|iban)$/i, "NUMMER"],
+  // 29.12.2026 (Fund Workflow PDF Pro): „Name | Kundennummer“ – mit Doppelpunkt war die Nummer verdeckt, in der Spalte lesbar
+  ...((globalThis                               ).__spalteNrAlt ? [] : [[/^(?:(?:kunden|vertrags?|policen?|versicherungsschein|patienten|fall|akten|steuer|ausweis|personalausweis|pass|reisepass|führerschein|matrikel|zähler|karten|kreditkarten|melde|kinder?geld|bg|bedarfsgemeinschafts?|teilnehmer|bewerber|mieter|debitoren?|depot|schüler)[- ]?(?:nummer|nr\.?|no\.?)|aktenzeichen|geschäftszeichen|az\.?|kd\.?-?nr\.?|vers\.?-?nr\.?|kvnr|steuer-?idnr\.?|idnr\.?|steueridentifikationsnummer|kennzeichen|bic)$/i, "NUMMER"]                    ]),
 ];
 /** 2.28.139 (Fund Private Akte): Spalten auch mit „ · “, „ • “, „ – “ und „ / “ dazwischen. Schalter = alter Stand. */
 const TAB_PUNKT_ALT = () => !!(globalThis                               ).__tabPunktAlt;
@@ -1565,6 +1567,22 @@ const S_DING = /^(?:beschreibung|bezeichnung|wirkstoff|dosis|dosierung|herstelle
 const S_TITEL = new RegExp(`^[ \\t]*(?:\\p{L}*(?:klassen|schüler|teilnehmer|anwesenheits|mitglieder|gäste|namens|telefon|geburtstags|anmelde|besetzungs|spieler|helfer|kinder)-?liste(?![\\p{L}]).{0,40}|(?:unsere |alle |die )?${S_ROLLE}[ \\t]*:)[ \\t]*$`, "iu");
 /** Fließtext statt Liste: ein Satzende oder mehrere klein geschriebene Wörter. */
 const S_SATZ = /[.!?]["“]?[ \t]*$|(?:(?<![\p{L}\d])\p{Ll}{2,}(?!\p{L})[^\p{L}]+){3}/u;
+/** 2.28.148: Spaltenwörter einer Überschrift („Name | Klasse“, „Name | Kunden-Nr.“) sind keine Namen. Nur Wörter der Spaltenlisten, nur wenn darunter eine Zeile mit gleich
+ *  vielen Zellen steht, und nie, wenn das Wort irgendwo hinter einer Anrede steht („Herr Zimmer“). Galt „Kunden-Nr.“ als Name, blieb die Nummer darunter lesbar. */
+export function spaltenWoerter(text        )              {
+  const aus = new Set        (); if (M14_AUS() || (globalThis                               ).__spalteNrAlt) return aus;
+  const zeilen = text.split("\n").filter((z) => z.trim() && !/^[\s|:+=–—-]+$/.test(z)), T = [/\t+/, /\|/, /;/, /[ \t]+[·•∙–—/-][ \t]+/, /[ \t]+:[ \t]+/, /,/, /[ \t]{2,}/];
+  const zellen = (z        , t        ) => z.trim().replace(/^\|[ \t]*|[ \t]*\|$/g, "").split(t).map((x) => x.trim());
+  for (let i = 0; i + 1 < zeilen.length; i++) {
+    if (zeilen[i].length > 200 || !/name|kind|person|mitglied|schüler|teilnehm|patient|mieter|kund/i.test(zeilen[i])) continue;
+    for (const t of T) {
+      const kopf = zellen(zeilen[i], t); if (kopf.length < 2 || kopf.length > 12 || !kopf.some((x) => S_NAME.test(x)) || zellen(zeilen[i + 1], t).length !== kopf.length) continue;
+      for (const x of kopf) if (!S_NAME.test(x) && (S_PERSOENLICH.test(x) || SPALTE.some(([re, art]) => art !== "NAME" && re.test(x))) && !new RegExp(`(?<!\\p{L})(?:Herrn?|Frau|Familie|Eheleute)\\s+(?:\\p{Lu}[\\p{L}.-]*\\s+){0,2}${esc(x)}(?!\\p{L})`, "u").test(text)) { aus.add(x.toLowerCase()); aus.add(x.toLowerCase().replace(/\.$/, "")); }
+      break;
+    }
+  }
+  return aus;
+}
 export function listeMitTrenner(text        )           {
   if (M14_AUS() || LECK_TEILE_AUS() || (globalThis                                  ).__strichListeAlt) return [];
   // Zitierte Mail („> Name – Klasse“): das Zitatzeichen gehört nicht zur Zelle
@@ -1841,7 +1859,8 @@ function geebnetMaskieren(p                  , text        , profil             
   // Teil einer „darf bleiben“-Wendung („Frau Sonnig“ → auch „Sonnig“ allein, wie das Namensmuster es findet).
   const nieWoerter = new Set([...nie].filter((n) => n.includes(" ")).flatMap((n) => n.split(/\s+/)).filter((x) => x.length >= 3));
   // „darf bleiben“ gilt für jede Namensquelle (Runde 3: „Zahnarztpraxis Kiesel“ als Stelle der Akte – „Kiesel“ bleibt lesbar).
-  const bleibtLesbar = (w        ) => { const k = w.trim().toLowerCase(); return nie.has(k) || (!H3_AUS() && (nieWoerter.has(k) || k.split(/[\s,]+/).every((x) => nie.has(x) || nieWoerter.has(x)))); };
+  const spalten = spaltenWoerter(text);
+  const bleibtLesbar = (w        ) => { const k = w.trim().toLowerCase(); return nie.has(k) || spalten.has(k) || (!H3_AUS() && (nieWoerter.has(k) || k.split(/[\s,]+/).every((x) => nie.has(x) || nieWoerter.has(x)))); };
   // 2.28.138 (Fund Datei-Organizer): ein „Wort“ ab 300 Zeichen ist kein lesbarer Text – als Ganzes verdeckt (als NUMMER, nie als Name), bevor es in Muster eingesetzt wird („Ab-Ab-…“,
   // 21 000 Zeichen, sprengte sie: „Stack overflow“). Der längste Doppelname und die längste Anschrift bleiben weit darunter.
   if (!(globalThis                                 ).__langesWortAlt) text = text.replace(/[\p{L}\p{M}'’.-]{300,}/gu, (lang) => lang.split(/((?:-{20,}|\.{20,}))/).map((m) => { // Füllstriche („Betrag-----… 12 EUR“) sind kein Wort: sie trennen
@@ -2047,8 +2066,9 @@ export function istPrivatperson(name        )          {
 export const stellenOhnePersonen = (text        , stellen                   )           => (M13_AUS() ? [...stellen] : stellen.filter((s) => {
   if (istPrivatperson(s)) return false;
   const w = ebnen(s).trim().split(/\s+/);
-  if (w.length < 2 || w.length > 3 || FIRMA_IN_ZEILE.test(s) || !w.every((x) => /^\p{Lu}\p{Ll}+(?:-\p{Lu}\p{Ll}+)?$/u.test(x) && !GEWERBE.test(x) && !stelleWort(x))) return true;
-  return !new RegExp(`(?<![\\p{L}])(?:Herrn?|Frau|Familie|Eheleute)\\s+${w.map(esc).join("\\s+")}(?![\\p{L}])`, "u").test(ebnen(text));
+  // 29.12.2026: auch ein Wort allein („Otto“) – hinter „Herr“ blieb sonst der ganze Name lesbar („Herr Otto Quendelin“)
+  if (w.length < ((globalThis                                 ).__stelleWortAlt ? 2 : 1) || w.length > 3 || FIRMA_IN_ZEILE.test(s) || !w.every((x) => /^\p{Lu}\p{Ll}+(?:-\p{Lu}\p{Ll}+)?$/u.test(x) && !GEWERBE.test(x) && !stelleWort(x))) return true;
+  return !new RegExp(`(?<![\\p{L}])(?:Herrn?|Frau|Fräulein|Familie|Eheleute)\\s+(?:(?:Dr|Prof|Dipl|med|Ing|jur)\\.(?:-Ing\\.)?\\s*)*${w.map(esc).join("\\s+")}(?![\\p{L}])`, "u").test(ebnen(text));
 }));
 
 /** Profil aus der Akte: Personen werden verdeckt, Organisationen (Stellen) dürfen bleiben. */
