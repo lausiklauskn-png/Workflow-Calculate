@@ -5,7 +5,7 @@ import { join, normalize, extname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const WURZEL_EIGEN = normalize(join(fileURLToPath(import.meta.url), "..", ".."));
-const ARTEN = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+const ARTEN = { ".mjs": "text/javascript; charset=utf-8", ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".json": "application/json", ".png": "image/png", ".webmanifest": "application/manifest+json", ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml", ".md": "text/markdown; charset=utf-8" };
 
 /* wurzel: anderer Baum (z. B. ein WorkFloh-Klon daneben, für die Import-Probe) */

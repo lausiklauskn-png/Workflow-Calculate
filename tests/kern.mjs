@@ -13,6 +13,7 @@ const require = createRequire(import.meta.url);
 const KERN = ["assets/kern/geld.js", "assets/kern/mengen.js", "assets/kern/kalkulation.js", "assets/kern/versand.js", "assets/kern/markt.js",
   "assets/kern/katalog.js", "assets/kern/angebot.js", "assets/kern/aussen.js", "assets/kern/uebergabe.js", "assets/schluesseltresor.js", "assets/kern/sicherung.js", "assets/kern/nachkalk.js", "assets/kern/recherche.js", "assets/kern/mail.js", "assets/kern/unterlagen.js", "assets/kern/anfrage.js", "modules/25_pseudonym.js", "assets/kern/pruefer-mail.js", "assets/kern/ki-anfrage.js", "assets/wfpdf/suche.js", "assets/wfpdf/bedeutung.js", "assets/kern/suche.js", "assets/kern/tabelle.js", "assets/daten/werbetechnik.js", "assets/daten/stickerei.js", "assets/daten/dienstleistung.js", "assets/daten/handelsware.js", "assets/daten/laser.js", "assets/daten/beispiel-angebote.js", "assets/daten/bilder.js", "assets/daten/beispiel-fragen.js"];
 for (const f of KERN) require(join(WURZEL, f));
+await import(pathToFileURL(join(WURZEL, "assets/maske-laden.mjs")).href);
 const WC = globalThis.WC, K = WC.kalk, M = WC.mengen, A = WC.angebot, V = WC.versand, MK = WC.markt;
 
 let gruen = 0, rot = 0;
@@ -695,6 +696,33 @@ ok("PIN: installieren.js ist byte-gleich mit Sage (über Workflow-Needs)", sha("
   ok("KI: abgewiesener Schlüssel → Fehler mit Grund", /invalid x-api-key/.test(fehl));
 }
 
+/* ── KI-LESUNG: andere Personen im Text (29.12.2026, alle Namen erfunden) ── */
+{
+  const KI = WC.kiAnfrage, AN = WC.anfrage, kat = kopie(WC.START), kunden = [{ id: "K-1", name: "Otto" }, { id: "K-2", name: "Werkstatt Mooskamp" }];
+  const lesen = (roh) => KI.vorbereiten(roh, AN.lesen(roh, kat, kunden), kunden, {}), zurueck = (v) => globalThis.SbkimPseudonym.rehydrate(v.text, v.map);
+  const roh = "Wir brauchen 120 Tassen in Blau, Anfrage Aufkleber, Menge 40.\nRückfragen an Frau Zoraya Quendelin, Zoraya Quendelin holt auch ab.\nName | Größe\nMomme Birkenmoor | XL\nTel. 04321 987654, a@beispiel.example, b@beispiel.example, c@beispiel.example\nLieferung an Kirchgang 43, 24103 Kiel\nMit freundlichen Grüßen\nHenrik Osterloh";
+  const v = lesen(roh), OFFEN = /Zoraya|Quendelin|Momme|Birkenmoor|Henrik|Osterloh|Kirchgang|24103|987654|beispiel\.example/;
+  ok("MASKE: andere Personen, Anschrift und Liste im Text gehen nicht hinaus", !v.fehler && !v.leck && !OFFEN.test(v.text), v.fehler || v.leck || v.text);
+  ok("MASKE: Menge, Ware und Farbe bleiben lesbar, der Rückweg ist zeichengleich", /120 Tassen in Blau, Anfrage Aufkleber, Menge 40/.test(v.text) && zurueck(v) === roh, v.text);
+  const o = lesen("Herr Otto Quendelin ruft an. Otto zahlt 12 Schilder. Mail otto@beispiel.example");
+  ok("MASKE: heißt ein Kunde wie der Vorname einer anderen Person, bleibt deren Nachname nicht stehen", !/Quendelin|Otto|otto|beispiel/.test(o.text) && /^Herr ⟦[^⟧]+⟧ ruft an/.test(o.text) && /12 Schilder/.test(o.text), o.text);
+  const w = lesen("Vorname Name\tMenge\tGröße\nMomme Birkenmoor\t2\tXL\nAnfrage Kugelschreiber, Menge 181");
+  ok("MASKE: Ware direkt unter einer Namensliste gilt nicht als Name", /Anfrage Kugelschreiber, Menge 181/.test(w.text) && !/Momme|Birkenmoor/.test(w.text), w.text);
+  const n = KI.vorbereiten("nordlicht zahlt 12 Tassen", AN.lesen("nordlicht zahlt 12 Tassen", kat, []), [{ id: "K-3", name: "Nordlicht" }], {});
+  ok("MASKE: ein Kunde aus dem Stamm ist auch ohne jeden Zusammenhang verdeckt", /^⟦NAME-1⟧ zahlt 12 Tassen$/.test(n.text), n.text);
+  const b = lesen("⟦B_NAME-1⟧ bestellt 50 Tassen, ⟦NAME-7⟧ zahlt");
+  ok("MASKE: fertige Platzhalter bleiben, wie sie sind (BookLedgerPro verdeckt vorher)", b.text === "⟦B_NAME-1⟧ bestellt 50 Tassen, ⟦NAME-7⟧ zahlt", b.text);
+  const k2 = { vorlagen: [{ id: "a", name: "Schild Mooskamp" }, { id: "b", name: "Tasse bedrucken", titelVorgabe: "Tasse für Mooskamp" }, { id: "c", name: "Mooskamp" }] }, vl = JSON.parse(KI.anfrage("x", k2, kunden).messages[0].content.split("\n")[1]);
+  ok("MASKE: Vorlagen gehen ohne die Namen der Kunden hinaus", !/Mooskamp/.test(JSON.stringify(vl)) && /^Schild/.test(vl[0].name) && /^Tasse/.test(vl[1].name) && vl[2].name === "Vorlage" && vl.map((x) => x.id).join() === "a,b,c", vl);
+  const e = KI.auswerten(JSON.stringify({ positionen: [{ vorlage: "x", menge: 1, zitat: Object.keys(v.map)[0] }], unklar: ["Liefern an " + Object.keys(v.map)[0] + "?"] }), v.text, kat, v.map);
+  ok("MASKE: „unklar“ und Verworfenes zeigt den Klartext, keinen Platzhalter", !/⟦/.test(JSON.stringify([e.unklar, e.verworfen])) && e.unklar[0] === "Liefern an " + Object.values(v.map)[0] + "?", e);
+  const m = WC.maske; WC.maske = undefined; const ohne = lesen(roh); WC.maske = () => { throw new Error("Zoraya Quendelin"); }; const wirft = lesen(roh); WC.maske = m;
+  ok("MASKE: fehlt sie oder scheitert sie, geht nichts hinaus, ohne den Text zu nennen", !!ohne.fehler && !ohne.text && !!wirft.fehler && !wirft.text && !/Quendelin/.test(wirft.fehler), [ohne.fehler, wirft.fehler]);
+  const pin = JSON.parse(lies("vendor/maske/HERKUNFT.json"));
+  ok("PIN: die Maske ist byte-gleich mit der Familienakte", Object.keys(pin.dateien).length === 3 && Object.entries(pin.dateien).every(([n, d]) => sha("vendor/maske/" + n) === d.ergebnisSha256));
+  ok("MASKE: im Offline-Vorrat und in der Seite eingebunden", ["assets/maske-laden.mjs?v=1", ...Object.keys(pin.dateien).map((n) => "vendor/maske/" + n)].every((x) => lies("sw.js").includes('"' + x + '"')) && lies("index.html").includes('<script type="module" src="assets/maske-laden.mjs?v=1">'));
+}
+
 /* ── UNTERLAGEN am Angebot: Entwurf, fertiges Produkt, Dateien, Links (Klaus 2026-10-13) ── */
 {
   const U = WC.unterlagen, kat = kopie(WC.START);
@@ -860,7 +888,7 @@ ok("ICON: App-Symbole sind aus Klaus' Vorlage gebaut (Grundfarbe rot)", existsSy
   ok("KNOTEN: SBKIM_MODEL_ROOT steht, bevor die Kette Modul 03 lädt (eigener Server wie die Suche)",
     /if \(!window\.SBKIM_MODEL_ROOT\) window\.SBKIM_MODEL_ROOT = "https:\/\/family-projekt\.de\/models\/";/.test(init) && init.indexOf("window.SBKIM_MODEL_ROOT =") < init.indexOf("var KANON"));
   ok("KNOTEN: kein Modul aus der Kette steht im Installations-Vorrat (der Worker legt sie beim ersten Abruf ab)",
-    !core.some((u) => /^(modules\/(0[1-9]|1[56]|23|noble)|vendor\/|assets\/siegel-inhalt)/.test(u)), core.filter((u) => /modules|vendor|siegel/.test(u)));
+    !core.some((u) => /^(modules\/(0[1-9]|1[56]|23|noble)|vendor\/(?!maske\/)|assets\/siegel-inhalt)/.test(u)), core.filter((u) => /modules|vendor|siegel/.test(u)));
   const vInit = (html.match(/assets\/sbkim-init\.js\?v=(\d+)/) || [])[1];
   ok("KNOTEN: sbkim-init.js steht mit derselben ?v= in Seite und Vorrat", !!vInit && core.includes("assets/sbkim-init.js?v=" + vInit) && html.indexOf("assets/sbkim-init.js") > html.indexOf("assets/app.js"));
   ok("KNOTEN: Kopfleiste trägt Lampen, Siegel-Platz und Mycel-Platz",
