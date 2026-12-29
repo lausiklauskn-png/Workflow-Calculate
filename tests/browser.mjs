@@ -549,6 +549,20 @@ try {
       /nicht im Kundenstamm.*Anna Brautpaar/.test(await q.textContent('[data-erkannt="kunde"]').catch(() => "")));
     await tippe(q, "[data-anfrage-kunde-neu]", "als Kunde anlegen");
     ok("ANFRAGE-SEITE: „als Kunde anlegen“ — danach ist der Kunde erkannt (E-Mail)", /Anna Brautpaar \(über E-Mail anna@example\.org\)/.test(await q.textContent('[data-erkannt="kunde"]').catch(() => "")));
+    /* Was unter „Diese Angaben auch verdecken“ steht, bleibt bei demselben Text stehen (Prüfung vom 29.12.2026) */
+    const brief = "Von: Tjark Mooskamp <tjark@example.net>\nBetreff: Tassen\n\n20 Tassen bitte, Farbe wie bei Achterdiek.";
+    const lesen = async (t) => { await q.fill("#anfrage-text", t); await tippe(q, "#anfrage-lesen", "Lesen"); if (!await q.locator("[data-ki-verdeckt]").count()) await q.locator("[data-ki-anfrage] summary").click(); await q.waitForSelector("[data-ki-verdeckt]", { timeout: 5000 }).catch(() => {}); };
+    const steht = () => q.evaluate(() => ({ feld: document.querySelector("#ki-auch")?.value, text: document.querySelector("[data-ki-verdeckt]")?.textContent || "" }));
+    await lesen(brief); const vor = await steht();
+    await q.fill("#ki-auch", "Achterdiek"); await q.locator("#ki-auch").blur(); const zu = await steht();
+    await tippe(q, "[data-anfrage-kunde-neu]", "als Kunde anlegen"); const nach = await steht();
+    ok("KI-ANFRAGE-SEITE: „als Kunde anlegen“ macht nichts Verdecktes wieder lesbar", /Achterdiek/.test(vor.text) && !/Achterdiek/.test(zu.text) && nach.feld === "Achterdiek" && nach.text.length > 20 && !/Achterdiek/.test(nach.text), JSON.stringify([vor, zu, nach]));
+    await lesen(brief); const wieder = await steht(); ok("KI-ANFRAGE-SEITE: „Lesen“ ohne Änderung lässt das Feld stehen", wieder.feld === "Achterdiek" && wieder.text.length > 20 && !/Achterdiek/.test(wieder.text), JSON.stringify(wieder));
+    await q.setInputFiles("#anfrage-datei", { name: "brief.eml", mimeType: "message/rfc822", buffer: Buffer.from("From: tjark@example.net\r\nSubject: Tassen\r\n\r\n21 Tassen bitte,\r\nFarbe wie bei Achterdiek.\r\n") });
+    await q.waitForFunction(() => /21 Tassen/.test(document.querySelector("[data-ki-verdeckt]")?.textContent || ""), null, { timeout: 5000 }).catch(() => {});
+    await q.fill("#ki-auch", "Achterdiek"); await q.locator("#ki-auch").blur(); await tippe(q, "#anfrage-lesen", "Lesen"); const eml = await steht();
+    ok("KI-ANFRAGE-SEITE: „Lesen“ nach einer .eml lässt das Feld stehen", eml.feld === "Achterdiek" && /21/.test(eml.text) && !/Achterdiek/.test(eml.text), JSON.stringify(eml));
+    await lesen("30 Tassen bitte, Farbe wie im Katalog."); const anders = await steht(); ok("KI-ANFRAGE-SEITE: ein anderer Text beginnt mit leerem Feld", anders.feld === "" && /30 Tassen/.test(anders.text), JSON.stringify(anders));
     await s11.ctx.close();
   }
 
@@ -578,6 +592,20 @@ try {
     ok("KI-ANFRAGE-SEITE: die Anweisung an eine KI ist markiert", /KI-ANWEISUNG/.test(await q.textContent("[data-ki-halt]").catch(() => "")));
     await q.fill("#ki-schluessel", "sk-ant-" + "x".repeat(50));
     await tippe(q, "#ki-schluessel-setzen", "Schlüssel übernehmen");
+    await q.fill("#ki-auch", "Kulis"); await q.locator("#ki-auch").blur();
+    ok("KI-ANFRAGE-SEITE: „Diese Angaben auch verdecken“ wirkt sofort und bleibt stehen", !/Kulis/.test(await q.textContent("[data-ki-verdeckt]")) && await q.inputValue("#ki-auch") === "Kulis");
+    await q.fill("#ki-auch", ""); await q.locator("#ki-auch").blur(); ok("… und lässt sich zurücknehmen", /Kulis/.test(await q.textContent("[data-ki-verdeckt]")));
+    await q.evaluate(() => { document.querySelector("#ki-auch").value = "Kulis"; document.querySelector("#ki-anfrage-los").click(); });
+    ok("… eben erst eingetippt: der Tipp auf Senden verdeckt erst und zeigt es", await q.evaluate(() => window.__kiAnfragen.length) === 0 && !/Kulis/.test(await q.textContent("[data-ki-verdeckt]")) && !/noch einmal tippen/.test(await q.textContent("[data-ki-halt]")));
+    await q.fill("#ki-auch", ""); await q.locator("#ki-auch").blur();
+    const rechnet = await q.evaluate(() => { const K = WC.kiAnfrage, echt = K.vorbereiten; let n = 0; K.vorbereiten = function () { n++; return echt.apply(this, arguments); }; const d = document.querySelector("[data-ki-anfrage] summary"); d.click(); return new Promise((r) => setTimeout(() => { document.querySelector("[data-ki-anfrage] summary").click(); setTimeout(() => { K.vorbereiten = echt; r(n); }, 300); }, 300)); });
+    ok("KI-ANFRAGE-SEITE: Neuzeichnen verdeckt nicht noch einmal", rechnet === 0 && await q.locator("[data-ki-verdeckt]").count() === 1, rechnet);
+    /* Rechnet die Maske beim Senden anders als angezeigt: nichts geht hinaus, der neue Text steht da, und es geht weiter */
+    const dreht = await q.evaluate(async () => { const K = WC.kiAnfrage, echt = K.vorbereiten, tick = () => new Promise((r) => setTimeout(r, 300)), da = () => document.querySelector("[data-ki-verdeckt]").textContent, los = () => document.querySelector("#ki-anfrage-los").click();
+      K.vorbereiten = function () { const v = echt.apply(this, arguments); return Object.assign({}, v, { text: v.text + "\nneu verdeckt" }); }; los(); await tick();
+      const r = { gesendet: window.__kiAnfragen.length, text: /neu verdeckt/.test(da()), satz: document.querySelector("#ki-meldung").textContent }; los(); await tick(); r.weiter = /noch einmal tippen/.test(document.querySelector("[data-ki-halt]")?.textContent || ""); r.gesendet += window.__kiAnfragen.length;
+      K.vorbereiten = echt; los(); await tick(); r.zurueck = !/neu verdeckt/.test(da()); r.gesendet += window.__kiAnfragen.length; return r; });
+    ok("KI-ANFRAGE-SEITE: anders verdeckt als angezeigt — der neue Text steht da, der nächste Tipp geht weiter", dreht.gesendet === 0 && dreht.text && /hat sich etwas geändert/.test(dreht.satz) && dreht.weiter && dreht.zurueck, JSON.stringify(dreht));
     await tippe(q, "#ki-anfrage-los", "An die KI senden (erster Tipp)");
     ok("KI-ANFRAGE-SEITE: der erste Tipp hält an — nichts ist hinausgegangen", await q.evaluate(() => window.__kiAnfragen.length) === 0 && /noch einmal tippen/.test(await q.textContent("[data-ki-halt]").catch(() => "")));
     await tippe(q, "#ki-anfrage-los", "Trotzdem senden");
@@ -920,6 +948,12 @@ try {
       await h.ctx.close();
     }
   }
+
+  /* ── Ohne Netz gleich nach dem ersten Besuch: auch die Netz-Module, die vor dem Worker geladen wurden ── */
+  { const o = await seite(1200); await o.p.goto(url); await o.p.waitForSelector("body[data-bereit]");
+    const fehlt = () => o.p.evaluate(async () => { const l = window.WC_KETTE.concat(["modules/noble-secp256k1.js"]), da = await Promise.all(l.map((d) => caches.match(d))); return l.filter((_, i) => !da[i]); });
+    let f = ["?"]; for (let i = 0; i < 40 && f.length; i++) { await o.p.waitForTimeout(250); f = await fehlt(); }
+    ok("OFFLINE: nach dem ersten Besuch liegen alle Netz-Module im Vorrat", f.length === 0, f); await o.ctx.close(); }
 
   /* ── Handy: keine waagerechte Rollbahn ── */
   const h = await seite(380);

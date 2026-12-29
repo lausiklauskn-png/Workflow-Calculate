@@ -42,6 +42,13 @@ function verdecktMerken(vorher, text, map) {
     return z; }).join("\n"), map: m };
 }
 
+/** Jede Tabelle für sich: „Name | Größe“ und darunter „Menge | Name“ sind zwei. Eine Überschrift mit Namensspalte beginnt eine neue; Leerzeilen in der Tabelle zählen nicht. */
+function tabellen(text) {
+  const aus = [[]];
+  for (const z of text.split("\n")) { if (/(?<!\p{L})(?:Name|Vorname|Nachname|Spieler|Teilnehmer)(?!\p{L})/iu.test(z) && !/\d/.test(z)) aus.push([]); if (z.trim()) aus[aus.length - 1].push(z); }
+  return [text, ...aus.map((t) => t.join("\n"))];
+}
+
 /** Verdeckt einen Text. werte = bekannte Namen, muster = eigene Muster für Modul 25, waren = Wörter aus dem Katalog, die nie als Name gelten.
  *  Platzhalter, die schon im Text stehen, bleiben, wie sie sind. @returns {{text:string, map:object, leck:string|null}} */
 WC.maske = function (P, text, { werte = [], muster = [], waren = [] } = {}) {
@@ -57,15 +64,18 @@ WC.maske = function (P, text, { werte = [], muster = [], waren = [] } = {}) {
   const maske = (t, personen, map) => { const ein = zu(t), r = maskieren(P, ein, { personen, stellen: [], nieVerdecken: [...KOPFWORT, ...nie] }, map); if (r.schonPseudonymisiert) throw new Error("nicht verdeckt"); const v = verdecktMerken(ein, ohneMarke(r.text), r.map); return entschachteln(v.text, v.map); };
   let nie = [];
   // „Name | Größe | Menge“ ist hier eine Liste für Trikots; die Quelle hält „Größe“ für ein Zeichen, dass Waren aufgezählt werden.
-  const liste = listeMitTrenner(roh.replace(/^(?=.*(?<!\p{L})(?:Name|Vorname|Nachname|Spieler|Teilnehmer)(?!\p{L})).*$/gimu, (z) => z.replace(/(?<!\p{L})Vorname\s+(?:Nachn|N)ame(?!\p{L})/giu, "Name").replace(/(?:Shirt-?|Trikot-?|Konfektions-?)?(?:Größe|Grösse|Groesse|Gr\.)(?!\p{L})/giu, "Klasse").replace(/(?<!\p{L})(?:Menge|Anzahl|Stück|Stk\.?|Farbe|Aufdruck|Rückennummer)(?!\p{L})/giu, "Gruppe"))).filter((n) => /\s/.test(n) && !nurWare(n)), erst = maske(roh, liste, {}).map; nie = [...new Set(Object.keys(erst).filter(istPerson).map((k) => erst[k]).filter(nurWare))];
+  const liste = tabellen(roh.replace(/^(?=.*(?<!\p{L})(?:Name|Vorname|Nachname|Spieler|Teilnehmer)(?!\p{L})).*$/gimu, (z) => z.replace(/(?<!\p{L})Vorname\s+(?:Nachn|N)ame(?!\p{L})/giu, "Name").replace(/(?:Shirt-?|Trikot-?|Konfektions-?)?(?:Größe|Grösse|Groesse|Gr\.)(?!\p{L})/giu, "Klasse").replace(/(?<!\p{L})(?:Menge|Anzahl|Stück|Stk\.?|Farbe|Aufdruck|Rückennummer)(?!\p{L})/giu, "Gruppe"))).flatMap((t) => listeMitTrenner(t)).filter((n) => /\s/.test(n) && !nurWare(n)), erst = maske(roh, liste, {}).map; nie = [...new Set(Object.keys(erst).filter(istPerson).map((k) => erst[k]).filter(nurWare))];
   const namen = Object.keys(erst).filter(istPerson).map((k) => erst[k]).filter((n) => /\s/.test(n) && !KEIN_NAME.test(n) && !nie.includes(n));
   // Heißt ein Kunde „Otto“ und steht im Text „Herr Otto Quendelin“, ist das eine andere Person: erst der ganze Name.
   const laenger = namen.filter((n) => werte.some((w) => n.length > w.length && (" " + n.toLowerCase() + " ").includes(" " + w.toLowerCase() + " ")));
-  const values = [...werte, ...laenger], a = P.pseudonymize(roh, { values, types: ["MAIL"] });   // Mail mit, sonst bliebe bei „mara@…“ und Kundin „Mara“ der Rest lesbar
+  // Steht „⟦NAME-1⟧“ schon wörtlich in der Anfrage, ist diese Nummer vergeben: Sonst bekäme ein echter Name dieselbe, und zurück stünde er an beiden Stellen.
+  const fremd = Object.fromEntries(da.filter((x) => /^⟦[A-Z][A-Z0-9_]*-\d+⟧$/.test(x)).map((x) => [x, "\u2063" + x + "\u2063"]));
+  const values = [...werte, ...laenger], a = P.pseudonymize(roh, { values, types: ["MAIL"], map: { ...fremd } });   // Mail mit, sonst bliebe bei „mara@…“ und Kundin „Mara“ der Rest lesbar
   const sicht = Object.fromEntries(Object.keys(a.map).map((k) => [k, "\u2063" + k + "\u2063"]));   // der Platz ist belegt, der Wert für die Maske unsichtbar
   const b = maske(a.text, namen, sicht), map = { ...b.map, ...a.map };
   const c = P.pseudonymize(b.text, { values, customPatterns: muster, map });
   const streng = Object.fromEntries(Object.entries(c.map).filter(([k, w]) => eigen(k) && (!istPerson(k) || values.includes(w)))), ganz = Object.fromEntries(Object.entries(c.map).filter(([k, w]) => istPerson(k) && namen.includes(w)));
+  for (const k of Object.keys(fremd)) delete c.map[k];
   return { text: auf(c.text), map: c.map, leck: P.findLeak(c.text, streng) || leckSuchen(c.text, ganz) || null };
 };
-const BELEGWORT = new Set("anfrage angebot bestellung preisanfrage auftrag nachbestellung zeile betreff logo druck stück stk farbe farben format menge preis liefertermin banner banners flyer poloshirt poloshirts plakat plakate visitenkarte visitenkarten beschriftung kugelschreiber schilder tassen t-shirt t-shirts".split(" "));
+const BELEGWORT = new Set("anfrage angebot bestellung preisanfrage auftrag nachbestellung zeile betreff logo druck stück stk farbe farben format menge preis liefertermin banner banners flyer poloshirt poloshirts plakat plakate visitenkarte visitenkarten beschriftung blau rot grün gelb schwarz weiß weiss grau silber gold rund eckig kugelschreiber schilder tassen t-shirt t-shirts".split(" "));
