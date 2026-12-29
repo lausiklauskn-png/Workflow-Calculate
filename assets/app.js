@@ -649,6 +649,9 @@
   }
   /* Vor dem Senden wird frisch verdeckt; hinaus geht nur, was gerade zu sehen ist. */
   function nochGleich(KI, wie, v) { var f = KI.vorbereiten(wie[0], wie[1], wie[2], wie[3]); return !f.fehler && !f.leck && f.text === v.text; }
+  /* Der verdeckte Text ist nicht mehr der angezeigte: neu rechnen, neu zeichnen und es dort sagen. Ohne Neuzeichnen bliebe auch der nächste Tipp hängen. */
+  function andersVerdeckt(KI, platz) { KI.vergessen(); S.kiAnders = platz; zeichne(); }
+  function andersSagen(platz, sag) { if (S.kiAnders !== platz) return; S.kiAnders = null; sag("Beim Verdecken hat sich etwas geändert. Oben steht der neue Text. Bitte noch einmal ansehen, dann senden.", false); }
   /* Zuordnen mit KI: derselbe Weg wie „Anfrage mit KI lesen“ — prüfen, verdecken, findLeak, einmal anhalten, nur Belegtes */
   function importKi() {
     var I = S.imp, KI = WC.kiAnfrage, kat = S.katalog;
@@ -666,7 +669,7 @@
       h("b", { text: S.impKiHalt === v.text ? "Angehalten — noch einmal tippen sendet trotzdem." : "⚠ Auffällig — vor dem Senden ansehen:" }),
       h("ul", { class: "weg" }, v.befunde.map(function (b) { return h("li", { text: "Zeile " + b.zeile + " · " + b.kennung + ": " + b.satz }); }))));
     function los() {
-      if (!nochGleich(KI, wie, v)) { sag("Beim Verdecken hat sich etwas geändert. Bitte den Text noch einmal ansehen, dann senden.", false); KI.vergessen(); return; }
+      if (!nochGleich(KI, wie, v)) { andersVerdeckt(KI, "import"); return; }
       if (v.halt && S.impKiHalt !== v.text) { S.impKiHalt = v.text; zeichne(); return; }
       sag("Die KI ordnet zu …", true);
       var senden = KI.anfrage(v.text, kat, S.kunden);
@@ -680,7 +683,7 @@
     }
     if (S.kiSchluessel) box.append(knopf(v.halt && S.impKiHalt === v.text ? "🤖 Trotzdem senden" : "🤖 An die KI senden", los, "pri klein", { id: "import-ki-los" }));
     else schluesselEingabe(box, sag);
-    box.append(meld);
+    box.append(meld); andersSagen("import", sag);
     if (S.impKiErgebnis) box.append(h("p", { class: "hinweis", "data-import-ki-ergebnis": String(S.impKiErgebnis.n) }, S.impKiErgebnis.n + " Zeile(n) von der KI zugeordnet (mit Zitat belegt) · " + S.impKiErgebnis.verworfen + " verworfen. Prüfen, dann übernehmen."));
     return box;
   }
@@ -785,7 +788,9 @@
     var AN = WC.anfrage, kat = S.katalog;
     var text = h("textarea", { id: "anfrage-text", rows: "7", "data-key": "anfrage-text", placeholder: "E-Mail hier einfügen (mit „Von:“ und „Betreff:“, wenn vorhanden) …", style: "width:100%" }, S.anfrageText || "");
     text.value = S.anfrageText || "";
-    function lies(roh) { S.anfrageText = roh; S.anfrage = AN.lesen(roh, kat, S.kunden); S.kiHalt = null; S.kiErgebnisAnfrage = null; S.kiNamen = []; S.kiAuch = ""; zeichne(); }
+    function zeilig(t) { return String(t || "").replace(/\r\n?/g, "\n"); }   // das Textfeld macht aus den Zeilenenden einer .eml-Datei eigene
+    // Derselbe Text noch einmal („als Kunde anlegen“, „Lesen“): Was der Mensch zusätzlich verdecken ließ, bleibt stehen. Leer wird es nur bei einem anderen Text.
+    function lies(roh) { var neuerText = zeilig(roh) !== zeilig(S.anfrageText); S.anfrageText = roh; S.anfrage = AN.lesen(roh, kat, S.kunden); S.kiHalt = null; S.kiErgebnisAnfrage = null; if (neuerText) { S.kiNamen = []; S.kiAuch = ""; } zeichne(); }
     var box = h("div", { class: "karte", "data-anfrage": "" }, h("h3", { text: "📥 Anfrage einlesen" }),
       h("p", { class: "gedaempft klein", text: "Gelesen wird auf dem Gerät, ohne KI und ohne Netz: Absender, Kundennummer, Mengen, Maße, Farben, Produkte. Daraus entsteht ein Entwurf — gestellt wird er nur von dir." }),
       text,
@@ -856,7 +861,7 @@
       h("ul", { class: "weg" }, v.befunde.map(function (b) { return h("li", { text: "Zeile " + b.zeile + " · " + b.kennung + ": " + b.satz }); }))));
     function los() {
       if (auch.value !== (S.kiAuch || "")) { S.kiAuch = auch.value; zeichne(); return; }   // eben erst eingetippt: erst verdecken und zeigen
-      if (!nochGleich(KI, wie, v)) { KI.vergessen(); sag("Beim Verdecken hat sich etwas geändert. Bitte den Text noch einmal ansehen, dann senden.", false); return; }
+      if (!nochGleich(KI, wie, v)) { andersVerdeckt(KI, "anfrage"); return; }
       if (v.halt && S.kiHalt !== v.text) { S.kiHalt = v.text; zeichne(); return; }
       sag("Die KI liest … (einige Sekunden)", true);
       KI.rufen(S.kiSchluessel, KI.anfrage(v.text, kat, S.kunden), window.__wcKiFetch || null).then(function (antwort) {
@@ -870,7 +875,7 @@
     if (S.kiSchluessel) box.append(h("div", { class: "zeile" }, knopf(v.halt && S.kiHalt === v.text ? "🤖 Trotzdem an die KI senden" : "🤖 An die KI senden", los, "pri klein", { id: "ki-anfrage-los" }),
       knopf("Schlüssel vergessen", function () { S.kiSchluessel = null; zeichne(); }, "klein")));
     else schluesselEingabe(box, sag);
-    box.append(meld);
+    box.append(meld); andersSagen("anfrage", sag);
     var eg = S.kiErgebnisAnfrage;
     if (eg) box.append(h("div", { class: "hinweis", "data-ki-anfrage-ergebnis": String(eg.n), "data-ki-anfrage-verworfen": String(eg.verworfen.length) },
       eg.n + " Position(en) aus der KI übernommen (belegt durch ein Zitat aus der Anfrage) · " + eg.verworfen.length + " verworfen" + (eg.unklar.length ? " · unklar: " + eg.unklar.join("; ") : ""),
