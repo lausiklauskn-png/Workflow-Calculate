@@ -464,7 +464,7 @@ const FAELLE = [
   { name: "KNOTEN: Komma zwischen zwei Kettengliedern fehlt", probe: K, erwartet: "KNOTEN: die Kette hat 13 Glieder, jedes durch ein Komma",
     an: [["assets/sbkim-init.js", '["",       "modules/05_anastomose.js"],', '["",       "modules/05_anastomose.js"]']] },
   { name: "KNOTEN: ein Modul landet im Installations-Vorrat", probe: K, erwartet: "KNOTEN: kein Modul aus der Kette steht im Installations-Vorrat",
-    an: [["sw.js", '"assets/sbkim-init.js?v=1"', '"assets/sbkim-init.js?v=1", "modules/23_rendezvous.js"']] },
+    an: [["sw.js", '"assets/sbkim-init.js?v=2"', '"assets/sbkim-init.js?v=2", "modules/23_rendezvous.js"']] },
   { name: "KNOTEN: die Suche lädt Modul 03 an der Kette vorbei", probe: K, erwartet: "KNOTEN: ein gemeinsamer Lader holt jede Datei",
     an: [["assets/app.js", 'if (typeof window.WC_skriptEinmal === "function") return window.WC_skriptEinmal(src);', ""]] },
   { name: "KNOTEN: Band im Wappen leer", probe: K, erwartet: "KNOTEN: Siegel mit Band",
