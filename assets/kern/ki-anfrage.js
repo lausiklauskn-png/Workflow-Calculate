@@ -70,7 +70,7 @@
     var werte = []; (kunden || []).forEach(function (k) { var n = String(k.name || "").trim(); if (n.length < 3) return; werte.push(n);
       n.split(/[^\p{L}-]+/u).forEach(function (w) { if (w.length >= 4 && !waren[w.toLowerCase()]) werte.push(w); }); });
     try { t = WC.maske(g.SbkimPseudonym, t, { werte: werte, waren: warenWoerter() }).text; } catch (_e) { return ""; }
-    return t.replace(/⟦(?:NAME|PERSON|ADRESSE|ORT|MAIL|TELEFON|FIRMA)-\d+⟧/g, " ").replace(/\s+/g, " ").replace(/^[ ,;·–/-]+|[ ,;·–/-]+$/g, "");
+    return t.replace(/⟦(?:NAME|PERSON|ADRESSE|STRASSE|ORT|MAIL|TELEFON|FIRMA|ANGABE)-\d+⟧/g, " ").replace(/\s+/g, " ").replace(/^[ ,;·–/-]+|[ ,;·–/-]+$/g, "");
   }
 
   /* ── Was an die KI geht ── */

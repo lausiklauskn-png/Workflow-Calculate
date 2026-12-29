@@ -26,7 +26,7 @@ while (n < N) {
   const kunden = [{ id: "K-1", name: zufall() < 0.2 ? eins(VOR) : `Werkstatt ${person().n}` }, { id: "K-2", name: `${eins(VOR)} ${person().n}` }], zeilen = [], geheim = [], paare = [];
   for (let i = ganz(1, 3); i--;) { const m = ganz(2, 900), w = eins(WARE); paare.push([m, w]); zeilen.push(satz(m, w)); }
   for (let i = ganz(1, 4); i--;) { const [t, g] = eins(RAND)(person()); zeilen.splice(ganz(0, zeilen.length), 0, t); geheim.push(...g); }
-  if (zufall() < 0.4) { zeilen.push(`Kunde ${kunden[1].name}`); geheim.push(...kunden[1].name.split(" ")); }
+  if (zufall() < 0.4) { zeilen.push(`${eins(["Kunde ", "Kunde: ", "Rechnungsempfänger: ", "Ansprechpartner: Frau ", "Name: ", "Lieferanschrift: ", "Anschrift: "])}${kunden[1].name}`); geheim.push(...kunden[1].name.split(" ")); }
   const roh = zeilen.join(eins(["\n", "\n\n"])); if (gesehen.has(roh)) continue; gesehen.add(roh); n++;
   const v = KI.vorbereiten(roh, AN.lesen(roh, WC.START, kunden), kunden, {});
   if (v.fehler || v.leck) { halt++; zeige("ANGEHALTEN " + (v.fehler || v.leck) + " | " + JSON.stringify(roh)); continue; }

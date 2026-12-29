@@ -712,6 +712,10 @@ ok("PIN: installieren.js ist byte-gleich mit Sage (über Workflow-Needs)", sha("
   ok("MASKE: ein Kunde aus dem Stamm ist auch ohne jeden Zusammenhang verdeckt", /^⟦NAME-1⟧ zahlt 12 Tassen$/.test(n.text), n.text);
   const b = lesen("⟦B_NAME-1⟧ bestellt 50 Tassen, ⟦NAME-7⟧ zahlt");
   ok("MASKE: fertige Platzhalter bleiben, wie sie sind (BookLedgerPro verdeckt vorher)", b.text === "⟦B_NAME-1⟧ bestellt 50 Tassen, ⟦NAME-7⟧ zahlt", b.text);
+  const s = KI.vorbereiten("Anschrift: ⟦B_ADRESSE-1⟧, ⟦B_ORT-1⟧\nKunde: Werkstatt Mooskamp\nAnsprechpartner: ⟦B_NAME-1⟧ Quendelin", AN.lesen("Anschrift: ⟦B_ADRESSE-1⟧, ⟦B_ORT-1⟧\nKunde: Werkstatt Mooskamp\nAnsprechpartner: ⟦B_NAME-1⟧ Quendelin", kat, kunden), kunden, {});
+  ok("MASKE: nie ein Platzhalter im anderen, auch hinter „Anschrift:“ und „Kunde:“", /^Anschrift: ⟦B_ADRESSE-1⟧, ⟦B_ORT-1⟧\nKunde: ⟦NAME-\d⟧\n/.test(s.text) && s.text.includes("⟦B_NAME-1⟧") && !/[‹›]|Mooskamp/.test(s.text + Object.keys(s.map).join("")) && !/[‹›⟦⟧]/.test(Object.values(s.map).join("")), [s.text, s.map]);
+  const fRoh = "Anschrift: ⟦B_ADRESSE-1⟧\nFamilienstand: ledig\nStaatsangehörigkeit: deutsch\n12 Tassen", fs = lesen(fRoh);
+  ok("MASKE: „(verdeckt)“ steht nie ohne Rückweg da", !/\(verdeckt\)|ledig|deutsch/.test(fs.text) && /^Anschrift: ⟦B_ADRESSE-1⟧\n/.test(fs.text) && zurueck(fs) === fRoh, [fs.text, fs.map, fs.fehler]);
   const k2 = { vorlagen: [{ id: "a", name: "Schild Mooskamp" }, { id: "b", name: "Tasse bedrucken", titelVorgabe: "Tasse für Mooskamp" }, { id: "c", name: "Mooskamp" }] }, vl = JSON.parse(KI.anfrage("x", k2, kunden).messages[0].content.split("\n")[1]);
   ok("MASKE: Vorlagen gehen ohne die Namen der Kunden hinaus", !/Mooskamp/.test(JSON.stringify(vl)) && /^Schild/.test(vl[0].name) && /^Tasse/.test(vl[1].name) && vl[2].name === "Vorlage" && vl.map((x) => x.id).join() === "a,b,c", vl);
   const e = KI.auswerten(JSON.stringify({ positionen: [{ vorlage: "x", menge: 1, zitat: Object.keys(v.map)[0] }], unklar: ["Liefern an " + Object.keys(v.map)[0] + "?"] }), v.text, kat, v.map);

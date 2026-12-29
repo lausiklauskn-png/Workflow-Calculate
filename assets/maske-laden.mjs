@@ -8,6 +8,38 @@ const KEIN_NAME = /^(?:kein|mein|dein|sein|ihr|unser|euer|ein|jed|dies|all|viel|
 const istPerson = (k) => /^⟦(?:NAME|PERSON)-/.test(k), eigen = (k) => /^⟦(?:NAME|KUNDENNR|TELEFON|STRASSE|ORT|BETRAG|MAIL|IBAN|DATUM|RECHNUNG|SCHLUESSEL)-/.test(k);
 const ohneMarke = (t) => (t.startsWith(MARKE) ? t.slice(MARKE.length).replace(/^\n/, "") : t);
 
+/** „Anschrift: ‹aa›“: Verdeckt die Maske einen fertigen Platzhalter noch einmal, stünde einer im anderen und käme nicht zurück. Der innere bleibt, was daneben
+ *  steht, bekommt einen eigenen. */
+function entschachteln(text, map) {
+  const m = { ...map }; let t = text;
+  for (const [k, w] of Object.entries(map)) {
+    if (!/‹[a-z]{2}›/.test(w)) continue;
+    delete m[k]; const art = /^⟦(\w+)-/.exec(k)[1]; let nr = Math.max(0, ...Object.keys({ ...map, ...m }).map((x) => (new RegExp(`^⟦${art}-(\\d+)⟧$`).exec(x) || [])[1] | 0));
+    t = t.split(k).join(w.split(/(‹[a-z]{2}›)/).map((s) => {
+      if (/^‹/.test(s) || !/[\p{L}\p{N}]/u.test(s)) return s;
+      const [, vor, kern, nach] = /^([^\p{L}\p{N}]*)([\s\S]*?)([^\p{L}\p{N}]*)$/u.exec(s), da = Object.keys(m).find((x) => m[x] === kern && x.startsWith("⟦" + art + "-")) || `⟦${art}-${++nr}⟧`; m[da] = kern; return vor + da + nach;
+    }).join(""));
+  }
+  return { text: t, map: m };
+}
+
+/** Hinter „Familienstand:“ oder „Anschrift:“ schreibt die Maske manchmal nur „(verdeckt)“, ohne Platzhalter: Das käme nie zurück. Hier bekommt der Wert einen
+ *  eigenen Platzhalter ⟦ANGABE-1⟧, und ein fertiger Platzhalter bleibt stehen. Ist der Wert nicht zu finden, geht nichts hinaus. */
+function verdecktMerken(vorher, text, map) {
+  const W = "(verdeckt)"; if (!text.includes(W)) return { text, map };
+  const alt = vorher.split("\n"), neu = text.split("\n"), m = { ...map }; if (alt.length !== neu.length) throw new Error("nicht zuzuordnen");
+  let nr = Math.max(0, ...Object.keys(m).map((x) => (/^⟦ANGABE-(\d+)⟧$/.exec(x) || [])[1] | 0));
+  return { text: neu.map((z, i) => { let ab = 0, schutz = 0;
+    for (let p; (p = z.indexOf(W, ab)) >= 0 && schutz++ < 50;) {
+      const feld = (/[^:|;\t]*[:|;\t][ \t]*$/.exec(z.slice(0, p)) || [""])[0], start = feld ? alt[i].indexOf(feld) : -1, danach = z.slice(p + W.length), ende = danach ? alt[i].lastIndexOf(danach) : alt[i].length;
+      if (start < 0 || ende < start + feld.length) throw new Error("nicht zuzuordnen");
+      const wert = alt[i].slice(start + feld.length, ende); if (wert === W) { ab = p + W.length; continue; }
+      let hin = wert; if (/[\p{L}\p{N}]/u.test(wert.replace(/‹[a-z]{2}›/g, ""))) { hin = Object.keys(m).find((x) => m[x] === wert && x.startsWith("⟦ANGABE-")) || `⟦ANGABE-${++nr}⟧`; m[hin] = wert; }
+      z = z.slice(0, p) + hin + danach; ab = p + hin.length;
+    }
+    return z; }).join("\n"), map: m };
+}
+
 /** Verdeckt einen Text. werte = bekannte Namen, muster = eigene Muster für Modul 25, waren = Wörter aus dem Katalog, die nie als Name gelten.
  *  Platzhalter, die schon im Text stehen, bleiben, wie sie sind. @returns {{text:string, map:object, leck:string|null}} */
 WC.maske = function (P, text, { werte = [], muster = [], waren = [] } = {}) {
@@ -20,7 +52,7 @@ WC.maske = function (P, text, { werte = [], muster = [], waren = [] } = {}) {
   const warenKlein = new Set(waren.map((w) => w.toLowerCase())), klein = (w) => w.toLowerCase().replace(/^[^\p{L}\d]+|[^\p{L}\d]+$/gu, "");
   // „Anfrage Aufkleber“ sieht aus wie Vor- und Nachname: Gilt jedes Wort als Ware oder Belegwort, ist es keiner.
   const nurWare = (n) => n.split(/[\s-]+/).every((w) => warenKlein.has(klein(w)) || BELEGWORT.has(klein(w)));
-  const maske = (t, personen, map) => { const r = maskieren(P, zu(t), { personen, stellen: [], nieVerdecken: nie }, map); if (r.schonPseudonymisiert) throw new Error("nicht verdeckt"); return { text: ohneMarke(r.text), map: r.map }; };
+  const maske = (t, personen, map) => { const ein = zu(t), r = maskieren(P, ein, { personen, stellen: [], nieVerdecken: nie }, map); if (r.schonPseudonymisiert) throw new Error("nicht verdeckt"); const v = verdecktMerken(ein, ohneMarke(r.text), r.map); return entschachteln(v.text, v.map); };
   let nie = [];
   // „Name | Größe | Menge“ ist hier eine Liste für Trikots; die Quelle hält „Größe“ für ein Zeichen, dass Waren aufgezählt werden.
   const liste = listeMitTrenner(roh.replace(/^(?=.*(?<!\p{L})(?:Name|Vorname|Nachname|Spieler|Teilnehmer)(?!\p{L})).*$/gimu, (z) => z.replace(/(?<!\p{L})Vorname\s+(?:Nachn|N)ame(?!\p{L})/giu, "Name").replace(/(?:Shirt-?|Trikot-?|Konfektions-?)?(?:Größe|Grösse|Groesse|Gr\.)(?!\p{L})/giu, "Klasse").replace(/(?<!\p{L})(?:Menge|Anzahl|Stück|Stk\.?|Farbe|Aufdruck|Rückennummer)(?!\p{L})/giu, "Gruppe"))).filter((n) => /\s/.test(n) && !nurWare(n)), erst = maske(roh, liste, {}).map; nie = [...new Set(Object.keys(erst).filter(istPerson).map((k) => erst[k]).filter(nurWare))];
@@ -34,4 +66,4 @@ WC.maske = function (P, text, { werte = [], muster = [], waren = [] } = {}) {
   const streng = Object.fromEntries(Object.entries(c.map).filter(([k, w]) => eigen(k) && (!istPerson(k) || values.includes(w)))), ganz = Object.fromEntries(Object.entries(c.map).filter(([k, w]) => istPerson(k) && namen.includes(w)));
   return { text: auf(c.text), map: c.map, leck: P.findLeak(c.text, streng) || leckSuchen(c.text, ganz) || null };
 };
-const BELEGWORT = new Set("anfrage angebot bestellung preisanfrage auftrag nachbestellung zeile betreff logo druck stück stk farbe farben format menge preis liefertermin".split(" "));
+const BELEGWORT = new Set("anfrage angebot bestellung preisanfrage auftrag nachbestellung zeile betreff logo druck stück stk farbe farben format menge preis liefertermin banner banners flyer poloshirt poloshirts plakat plakate visitenkarte visitenkarten beschriftung kugelschreiber schilder tassen".split(" "));
