@@ -715,6 +715,9 @@ ok("PIN: installieren.js ist byte-gleich mit Sage (über Workflow-Needs)", sha("
     let n = 0; const echt = KI.vorbereiten; KI.vergessen(); KI.vorbereiten = function () { n++; return echt.apply(this, arguments); };
     const an = AN.lesen(l, kat, []), g1 = KI.gemerkt("t", l, an, [], { auch: "" }), g2 = KI.gemerkt("t", l, an, [], { auch: "" }), g3 = KI.gemerkt("t", l, an, [], { auch: "Prahoff" }), g4 = KI.gemerkt("t", l, an, [{ name: "Achterkirch" }], { auch: "Prahoff" }); KI.vorbereiten = echt; KI.vergessen();
     ok("MASKE: gerechnet wird nur, wenn sich Text, Feld oder Kunden geändert haben", n === 3 && g1 === g2 && !/Prahoff/.test(g3.text) && !/Achterkirch/.test(g4.text), n); }
+  for (const [n, t] of [["„Namen für den Druck:“ mit Strichen", "12 Trikots in Blau\nNamen für den Druck:\n– Zorvane Sandmoor\n– Oke Kratzberg\nVielen Dank"], ["zwei Tabellen, die zweite mit dem Namen hinten", "12 Trikots in Blau\nName | Größe\n\nZorvane Sandmoor | XL\n\nMenge | Name\n12 | Oke Kratzberg"], ["„Rechnung an …, Straße“", "Rechnung an Zorvane Sandmoor, Deichstraße 2, 24103 Kiel\n12 Trikots in Blau für Frau Kratzberg"]]) {
+    const x = lesen(t); ok("MASKE: " + n, !x.fehler && !x.leck && !/Zorvane|Sandmoor|Oke|Kratzberg/.test(x.text) && /12 Trikots in Blau/.test(x.text) && zurueck(x) === t, x.fehler || x.leck || x.text); }
+  { const t = "Name | Menge\nTassen Blau | 12\nAufkleber rund | 40", x = lesen(t); ok("MASKE: „Name | Menge“ mit Waren bleibt lesbar", x.text === t, x.text); }
   const w = lesen("Vorname Name\tMenge\tGröße\nMomme Birkenmoor\t2\tXL\nAnfrage Kugelschreiber, Menge 181");
   ok("MASKE: Ware direkt unter einer Namensliste gilt nicht als Name", /Anfrage Kugelschreiber, Menge 181/.test(w.text) && !/Momme|Birkenmoor/.test(w.text), w.text);
   const n = KI.vorbereiten("nordlicht zahlt 12 Tassen", AN.lesen("nordlicht zahlt 12 Tassen", kat, []), [{ id: "K-3", name: "Nordlicht" }], {});

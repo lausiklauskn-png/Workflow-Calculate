@@ -314,6 +314,8 @@ const FAELLE = [
   { name: "PIN: mail.js abgewandelt", probe: K, erwartet: "PIN: mail.js ist byte-gleich",
     an: [["assets/kern/mail.js", "WN.mail = { lesen: lesen, wort: wort, ohneTags: ohneTags };", "WN.mail = { lesen: lesen, wort: wort, ohneTags: ohneTags }; "]] },
   /* ── KI-Lesung der Anfrage (Klaus 2026-10-13: personenbezogene Daten ausblenden) ── */
+  { name: "MASKE: alle Tabellen auf einmal gelesen", probe: K, erwartet: "MASKE: zwei Tabellen",
+    an: [["assets/maske-laden.mjs", "return [text, ...aus.map((t) => t.join(\"\\n\"))];", "return [text];"]] },
   { name: "MASKE: Nummer aus der Anfrage wird doppelt vergeben", probe: K, erwartet: "MASKE: steht „⟦NAME-1⟧“ schon in der Anfrage",
     an: [["assets/maske-laden.mjs", "map: { ...fremd }", "map: {}"]] },
   { name: "MASKE: Feld „auch verdecken“ wird übergangen", probe: K, erwartet: "MASKE: „Diese Angaben auch verdecken“",
