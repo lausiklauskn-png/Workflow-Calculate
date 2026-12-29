@@ -1857,7 +1857,9 @@ function geebnetMaskieren(p                  , text        , profil             
   const stellen = stellenOhnePersonen(text, profil.stellen);
   const nie = new Set([...(profil.nieVerdecken || []).filter((x) => !profil.stellen.includes(x) || stellen.includes(x)), ...stellen].map((w) => w.trim().toLowerCase()).filter(Boolean));
   // Teil einer „darf bleiben“-Wendung („Frau Sonnig“ → auch „Sonnig“ allein, wie das Namensmuster es findet).
-  const nieWoerter = new Set([...nie].filter((n) => n.includes(" ")).flatMap((n) => n.split(/\s+/)).filter((x) => x.length >= 3));
+  // 2.28.148: „Otto GmbH“ bleibt lesbar – „Frau Otto“ im selben Text ist trotzdem ein Mensch. Gilt nur für Firmen; ein freigegebener Name („Zoraya Quendelin“) bleibt auch als „Frau Quendelin“ frei.
+  const firmaNie = new Set([...stellen, ...(profil.nieVerdecken || []).filter((x) => FIRMA_IN_ZEILE.test(x))].map((x) => x.trim().toLowerCase())), hinterAnrede = (x        ) => !(globalThis                                 ).__stelleWortAlt && new RegExp(`(?<!\\p{L})(?:Herrn?|Frau|Fräulein|Familie|Eheleute)\\s+(?:(?:Dr|Prof|Dipl|med|Ing|jur)\\.(?:-Ing\\.)?\\s*)*${esc(x)}(?!\\p{L})`, "iu").test(text);
+  const nieWoerter = new Set([...nie].filter((n) => n.includes(" ")).flatMap((n) => { const w = n.split(/\s+/).filter((x) => x.length >= 3); return firmaNie.has(n) ? w.filter((x) => !hinterAnrede(x)) : w; }));
   // „darf bleiben“ gilt für jede Namensquelle (Runde 3: „Zahnarztpraxis Kiesel“ als Stelle der Akte – „Kiesel“ bleibt lesbar).
   const spalten = spaltenWoerter(text);
   const bleibtLesbar = (w        ) => { const k = w.trim().toLowerCase(); return nie.has(k) || spalten.has(k) || (!H3_AUS() && (nieWoerter.has(k) || k.split(/[\s,]+/).every((x) => nie.has(x) || nieWoerter.has(x)))); };

@@ -706,6 +706,8 @@ ok("PIN: installieren.js ist byte-gleich mit Sage (über Workflow-Needs)", sha("
   ok("MASKE: Menge, Ware und Farbe bleiben lesbar, der Rückweg ist zeichengleich", /120 Tassen in Blau, Anfrage Aufkleber, Menge 40/.test(v.text) && zurueck(v) === roh, v.text);
   const o = lesen("Herr Otto Quendelin ruft an. Otto zahlt 12 Schilder. Mail otto@beispiel.example");
   ok("MASKE: heißt ein Kunde wie der Vorname einer anderen Person, bleibt deren Nachname nicht stehen", !/Quendelin|Otto|otto|beispiel/.test(o.text) && /^Herr ⟦[^⟧]+⟧ ruft an/.test(o.text) && /12 Schilder/.test(o.text), o.text);
+  for (const kd of [[], [{ id: "K-4", name: "Otto GmbH" }]]) { const t = "Schreib Frau Otto und Herrn Otto Quellmann, dass die Otto GmbH 12 Schilder liefert.", x = KI.vorbereiten(t, AN.lesen(t, kat, kd), kd, {});
+    ok(`MASKE: „Frau Otto“ neben der Firma „Otto GmbH“${kd.length ? " (als Kunde)" : ""}`, !x.fehler && !x.leck && !/Frau Otto|Quellmann/.test(x.text) && /12 Schilder/.test(x.text) && zurueck(x) === t, x.fehler || x.leck || x.text); }
   const w = lesen("Vorname Name\tMenge\tGröße\nMomme Birkenmoor\t2\tXL\nAnfrage Kugelschreiber, Menge 181");
   ok("MASKE: Ware direkt unter einer Namensliste gilt nicht als Name", /Anfrage Kugelschreiber, Menge 181/.test(w.text) && !/Momme|Birkenmoor/.test(w.text), w.text);
   const n = KI.vorbereiten("nordlicht zahlt 12 Tassen", AN.lesen("nordlicht zahlt 12 Tassen", kat, []), [{ id: "K-3", name: "Nordlicht" }], {});

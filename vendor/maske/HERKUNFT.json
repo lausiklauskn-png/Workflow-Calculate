@@ -3,12 +3,12 @@
  "quelle": "lausiklauskn-png/Meine-Familienakte",
  "werkzeug": "tools/maske-nachziehen.mjs",
  "benutzt": "maskieren, leckSuchen, MARKE",
- "commit": "a8fdcfc521091a8c2ed810460a836d0c0a7fe473",
+ "commit": "b7afc771a0ef4fe441ae2d9e2079ca6f46e5689a",
  "dateien": {
   "maske.mjs": {
    "pfad": "lib/maske.ts",
-   "quelleSha256": "39e276447f4c712c309cdf374ff916469e8ec40ddf71a1f28c9918f206a44404",
-   "ergebnisSha256": "4e75156d28879baf6854ceb1aef2d4459091fa8721a03d0fb41eec5b267982c5"
+   "quelleSha256": "3535ea64121632395db1c2fbcc78dc4d32076b04d3514f6822ec12206722fb7d",
+   "ergebnisSha256": "50487751fa910f27c4cdd0afe985e007f1c3d8464b76264b25d609fc03da4a08"
   },
   "ki-auftrag.mjs": {
    "pfad": "lib/ki-auftrag.ts",
