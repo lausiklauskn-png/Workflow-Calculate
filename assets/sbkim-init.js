@@ -125,6 +125,15 @@
   }
   window.WC_skriptEinmal = skriptEinmal;
 
+  /* Beim ersten Besuch übernimmt der Worker die Seite erst nach einem Augenblick. Was vorher geladen wird, sieht er nicht und legt es nicht ab; ohne Netz fehlten dann
+   * die ersten Module. Darum wartet die Kette kurz auf ihn, höchstens 6 s. (Nicht im Installations-Vorrat: der soll klein bleiben, und jede Datei lädt nur einmal.) */
+  function wennWorkerDa(f) {
+    if (!("serviceWorker" in navigator) || window.parent !== window || navigator.serviceWorker.controller || location.protocol === "file:") { f(); return; }
+    var fertig = false, uhr = setTimeout(los, 6000);
+    function los() { if (fertig) return; fertig = true; clearTimeout(uhr); f(); }
+    navigator.serviceWorker.addEventListener("controllerchange", los, { once: true });
+  }
+
   function naechste(i, fertig) {
     if (i >= KANON.length) { fertig(); return; }
     var k = KANON[i];
@@ -221,6 +230,6 @@
   lampenVerdrahten();
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", leisteVerdrahten);
   else leisteVerdrahten();
-  if (document.readyState === "complete") pause(function () { naechste(0, starten); });
-  else window.addEventListener("load", function () { pause(function () { naechste(0, starten); }); });
+  if (document.readyState === "complete") wennWorkerDa(function () { pause(function () { naechste(0, starten); }); });
+  else window.addEventListener("load", function () { wennWorkerDa(function () { pause(function () { naechste(0, starten); }); }); });
 })();

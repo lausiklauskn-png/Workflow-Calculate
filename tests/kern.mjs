@@ -708,6 +708,13 @@ ok("PIN: installieren.js ist byte-gleich mit Sage (über Workflow-Needs)", sha("
   ok("MASKE: heißt ein Kunde wie der Vorname einer anderen Person, bleibt deren Nachname nicht stehen", !/Quendelin|Otto|otto|beispiel/.test(o.text) && /^Herr ⟦[^⟧]+⟧ ruft an/.test(o.text) && /12 Schilder/.test(o.text), o.text);
   for (const kd of [[], [{ id: "K-4", name: "Otto GmbH" }]]) { const t = "Schreib Frau Otto und Herrn Otto Quellmann, dass die Otto GmbH 12 Schilder liefert.", x = KI.vorbereiten(t, AN.lesen(t, kat, kd), kd, {});
     ok(`MASKE: „Frau Otto“ neben der Firma „Otto GmbH“${kd.length ? " (als Kunde)" : ""}`, !x.fehler && !x.leck && !/Frau Otto|Quellmann/.test(x.text) && /12 Schilder/.test(x.text) && zurueck(x) === t, x.fehler || x.leck || x.text); }
+  { const t = "⟦NAME-1⟧ bestellt 12 Tassen, Rückfragen an Frau Zoraya Quendelin.", x = lesen(t);
+    ok("MASKE: steht „⟦NAME-1⟧“ schon in der Anfrage, bekommt kein echter Name dieselbe Nummer", /^⟦NAME-1⟧ bestellt/.test(x.text) && !/Quendelin/.test(x.text) && !("⟦NAME-1⟧" in x.map) && zurueck(x) === t && x.text.split("⟦NAME-1⟧").length === 2, [x.text, x.map]);
+    const l = "Bitte 3 Schilder: Achterkirch; Prahoff; Li", y = (auch) => KI.vorbereiten(l, AN.lesen(l, kat, []), [], { auch }), z = y("- Achterkirch, Prahoff\n2. Li;");
+    ok("MASKE: „Diese Angaben auch verdecken“ – mit Komma, Strichpunkt, je Zeile, auch zwei Buchstaben", !/Achterkirch|Prahoff|Li(?![a-z])/.test(z.text) && /3 Schilder/.test(z.text) && !z.leck && zurueck(z) === l && /Prahoff/.test(y("").text), z.text);
+    let n = 0; const echt = KI.vorbereiten; KI.vergessen(); KI.vorbereiten = function () { n++; return echt.apply(this, arguments); };
+    const an = AN.lesen(l, kat, []), g1 = KI.gemerkt("t", l, an, [], { auch: "" }), g2 = KI.gemerkt("t", l, an, [], { auch: "" }), g3 = KI.gemerkt("t", l, an, [], { auch: "Prahoff" }), g4 = KI.gemerkt("t", l, an, [{ name: "Achterkirch" }], { auch: "Prahoff" }); KI.vorbereiten = echt; KI.vergessen();
+    ok("MASKE: gerechnet wird nur, wenn sich Text, Feld oder Kunden geändert haben", n === 3 && g1 === g2 && !/Prahoff/.test(g3.text) && !/Achterkirch/.test(g4.text), n); }
   const w = lesen("Vorname Name\tMenge\tGröße\nMomme Birkenmoor\t2\tXL\nAnfrage Kugelschreiber, Menge 181");
   ok("MASKE: Ware direkt unter einer Namensliste gilt nicht als Name", /Anfrage Kugelschreiber, Menge 181/.test(w.text) && !/Momme|Birkenmoor/.test(w.text), w.text);
   const n = KI.vorbereiten("nordlicht zahlt 12 Tassen", AN.lesen("nordlicht zahlt 12 Tassen", kat, []), [{ id: "K-3", name: "Nordlicht" }], {});
@@ -728,7 +735,7 @@ ok("PIN: installieren.js ist byte-gleich mit Sage (über Workflow-Needs)", sha("
   ok("MASKE: fehlt sie oder scheitert sie, geht nichts hinaus, ohne den Text zu nennen", !!ohne.fehler && !ohne.text && !!wirft.fehler && !wirft.text && !/Quendelin/.test(wirft.fehler), [ohne.fehler, wirft.fehler]);
   const pin = JSON.parse(lies("vendor/maske/HERKUNFT.json"));
   ok("PIN: die Maske ist byte-gleich mit der Familienakte", Object.keys(pin.dateien).length === 3 && Object.entries(pin.dateien).every(([n, d]) => sha("vendor/maske/" + n) === d.ergebnisSha256));
-  ok("MASKE: im Offline-Vorrat und in der Seite eingebunden", ["assets/maske-laden.mjs?v=1", ...Object.keys(pin.dateien).map((n) => "vendor/maske/" + n)].every((x) => lies("sw.js").includes('"' + x + '"')) && lies("index.html").includes('<script type="module" src="assets/maske-laden.mjs?v=1">'));
+  ok("MASKE: im Offline-Vorrat und in der Seite eingebunden", ["assets/maske-laden.mjs?v=2", ...Object.keys(pin.dateien).map((n) => "vendor/maske/" + n)].every((x) => lies("sw.js").includes('"' + x + '"')) && lies("index.html").includes('<script type="module" src="assets/maske-laden.mjs?v=2">'));
 }
 
 /* ── UNTERLAGEN am Angebot: Entwurf, fertiges Produkt, Dateien, Links (Klaus 2026-10-13) ── */

@@ -647,6 +647,8 @@
     z.forEach(function (x) { x.uebernehmen = !!x.vorlage && x.menge > 0; });
     S.imp = { datei: name, spalten: sp, zeilen: z }; window.__wcImport = S.imp; zeichne();
   }
+  /* Vor dem Senden wird frisch verdeckt; hinaus geht nur, was gerade zu sehen ist. */
+  function nochGleich(KI, wie, v) { var f = KI.vorbereiten(wie[0], wie[1], wie[2], wie[3]); return !f.fehler && !f.leck && f.text === v.text; }
   /* Zuordnen mit KI: derselbe Weg wie „Anfrage mit KI lesen“ — prüfen, verdecken, findLeak, einmal anhalten, nur Belegtes */
   function importKi() {
     var I = S.imp, KI = WC.kiAnfrage, kat = S.katalog;
@@ -654,7 +656,7 @@
       h("summary", null, h("b", { text: "🤖 Zuordnung mit KI (freiwillig)" }), " ", h("span", { class: "badge intern", text: "eigener Schlüssel" })));
     if (!S.impKiOffen) return box;
     var roh = WC.tabelle.kiText(I.zeilen);
-    var v = KI.vorbereiten(roh, { betreff: "", text: roh, absender: { name: "" }, kunde: null }, S.kunden, {});
+    var wie = [roh, { betreff: "", text: roh, absender: { name: "" }, kunde: null }, S.kunden, {}], v = KI.gemerkt("import", wie[0], wie[1], wie[2], wie[3]);
     if (v.fehler) { box.append(h("p", { class: "hinweis bad", text: v.fehler })); return box; }
     var meld = h("p", { class: "klein", hidden: true });
     function sag(x, gut) { meld.hidden = false; meld.className = "hinweis " + (gut ? "" : "bad"); meld.textContent = x; }
@@ -664,6 +666,7 @@
       h("b", { text: S.impKiHalt === v.text ? "Angehalten — noch einmal tippen sendet trotzdem." : "⚠ Auffällig — vor dem Senden ansehen:" }),
       h("ul", { class: "weg" }, v.befunde.map(function (b) { return h("li", { text: "Zeile " + b.zeile + " · " + b.kennung + ": " + b.satz }); }))));
     function los() {
+      if (!nochGleich(KI, wie, v)) { sag("Beim Verdecken hat sich etwas geändert. Bitte den Text noch einmal ansehen, dann senden.", false); KI.vergessen(); return; }
       if (v.halt && S.impKiHalt !== v.text) { S.impKiHalt = v.text; zeichne(); return; }
       sag("Die KI ordnet zu …", true);
       var senden = KI.anfrage(v.text, kat, S.kunden);
@@ -782,7 +785,7 @@
     var AN = WC.anfrage, kat = S.katalog;
     var text = h("textarea", { id: "anfrage-text", rows: "7", "data-key": "anfrage-text", placeholder: "E-Mail hier einfügen (mit „Von:“ und „Betreff:“, wenn vorhanden) …", style: "width:100%" }, S.anfrageText || "");
     text.value = S.anfrageText || "";
-    function lies(roh) { S.anfrageText = roh; S.anfrage = AN.lesen(roh, kat, S.kunden); S.kiHalt = null; S.kiErgebnisAnfrage = null; S.kiNamen = []; zeichne(); }
+    function lies(roh) { S.anfrageText = roh; S.anfrage = AN.lesen(roh, kat, S.kunden); S.kiHalt = null; S.kiErgebnisAnfrage = null; S.kiNamen = []; S.kiAuch = ""; zeichne(); }
     var box = h("div", { class: "karte", "data-anfrage": "" }, h("h3", { text: "📥 Anfrage einlesen" }),
       h("p", { class: "gedaempft klein", text: "Gelesen wird auf dem Gerät, ohne KI und ohne Netz: Absender, Kundennummer, Mengen, Maße, Farben, Produkte. Daraus entsteht ein Entwurf — gestellt wird er nur von dir." }),
       text,
@@ -835,13 +838,16 @@
       h("summary", null, h("b", { text: "🤖 Mit KI lesen (freie Formulierungen)" }), " ", h("span", { class: "badge intern", text: "eigener Schlüssel" })));
     if (!S.kiAnfrageOffen) return box;
     S.kiNamen = S.kiNamen || [];
-    var v = KI.vorbereiten(S.anfrageText || "", an, S.kunden, { namen: S.kiNamen });
+    var wie = [S.anfrageText || "", an, S.kunden, { namen: S.kiNamen, auch: S.kiAuch || "" }], v = KI.gemerkt("anfrage", wie[0], wie[1], wie[2], wie[3]);
     if (v.fehler) { box.append(h("p", { class: "hinweis bad", text: v.fehler })); return box; }
     var meld = h("p", { class: "klein", id: "ki-meldung", hidden: true });
     function sag(t, gut) { meld.hidden = false; meld.className = "hinweis " + (gut ? "" : "bad"); meld.textContent = t; }
     box.append(h("p", { class: "gedaempft klein", text: "Vor dem Senden: geprüft auf versteckte Befehle (Prüfkern des Auslieferungsprüfers) und verdeckt (Namen, auch andere Personen im Text, soweit erkannt, E-Mail, Telefon, Anschrift, IBAN, Datum, Beträge, Kundennummer). Hinaus geht nur der Text unten und die Liste deiner Produktvorlagen — keine Preise, keine Kunden. Der Kunde wird nicht von der KI bestimmt. Übernommen wird nur, was wörtlich in der Anfrage steht." }));
     if (v.vorschlaege.length) box.append(h("div", { class: "band", "data-ki-vorschlaege": "" }, h("span", { class: "klein", text: "Vielleicht auch Namen — mit verdecken?" }),
       v.vorschlaege.map(function (n) { return knopf("＋ " + n, function () { S.kiNamen = S.kiNamen.concat([n]); zeichne(); }, "klein", { "data-ki-name": n }); })));
+    var auch = h("textarea", { rows: "2", id: "ki-auch", "data-ki-auch": "", style: "width:100%", placeholder: "z. B. Achterkirch, Prahoff", onchange: function () { if (S.kiAuch !== auch.value) { S.kiAuch = auch.value; zeichne(); } } });
+    auch.value = S.kiAuch || "";
+    box.append(h("label", { class: "klein" }, h("b", { text: "Diese Angaben auch verdecken" }), " (Namen, die unten noch lesbar sind – mit Komma oder je Zeile)", auch));
     box.append(h("p", { class: "klein" }, h("b", { text: "Geht hinaus (verdeckt):" })),
       h("pre", { class: "ki-verdeckt", "data-ki-verdeckt": "", style: "white-space:pre-wrap;max-height:240px;overflow:auto" }, v.text));
     if (v.leck) { box.append(h("p", { class: "hinweis bad", "data-ki-leck": "" }, "Im verdeckten Text steht noch Klartext („" + v.leck + "“) — so geht nichts hinaus.")); return box; }
@@ -849,6 +855,8 @@
       h("b", { text: S.kiHalt === v.text ? "Angehalten — noch einmal tippen sendet trotzdem." : "⚠ Auffällig — vor dem Senden ansehen:" }),
       h("ul", { class: "weg" }, v.befunde.map(function (b) { return h("li", { text: "Zeile " + b.zeile + " · " + b.kennung + ": " + b.satz }); }))));
     function los() {
+      if (auch.value !== (S.kiAuch || "")) { S.kiAuch = auch.value; zeichne(); return; }   // eben erst eingetippt: erst verdecken und zeigen
+      if (!nochGleich(KI, wie, v)) { KI.vergessen(); sag("Beim Verdecken hat sich etwas geändert. Bitte den Text noch einmal ansehen, dann senden.", false); return; }
       if (v.halt && S.kiHalt !== v.text) { S.kiHalt = v.text; zeichne(); return; }
       sag("Die KI liest … (einige Sekunden)", true);
       KI.rufen(S.kiSchluessel, KI.anfrage(v.text, kat, S.kunden), window.__wcKiFetch || null).then(function (antwort) {

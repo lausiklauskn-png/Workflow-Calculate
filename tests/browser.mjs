@@ -578,6 +578,14 @@ try {
     ok("KI-ANFRAGE-SEITE: die Anweisung an eine KI ist markiert", /KI-ANWEISUNG/.test(await q.textContent("[data-ki-halt]").catch(() => "")));
     await q.fill("#ki-schluessel", "sk-ant-" + "x".repeat(50));
     await tippe(q, "#ki-schluessel-setzen", "Schlüssel übernehmen");
+    await q.fill("#ki-auch", "Kulis"); await q.locator("#ki-auch").blur();
+    ok("KI-ANFRAGE-SEITE: „Diese Angaben auch verdecken“ wirkt sofort und bleibt stehen", !/Kulis/.test(await q.textContent("[data-ki-verdeckt]")) && await q.inputValue("#ki-auch") === "Kulis");
+    await q.fill("#ki-auch", ""); await q.locator("#ki-auch").blur(); ok("… und lässt sich zurücknehmen", /Kulis/.test(await q.textContent("[data-ki-verdeckt]")));
+    await q.evaluate(() => { document.querySelector("#ki-auch").value = "Kulis"; document.querySelector("#ki-anfrage-los").click(); });
+    ok("… eben erst eingetippt: der Tipp auf Senden verdeckt erst und zeigt es", await q.evaluate(() => window.__kiAnfragen.length) === 0 && !/Kulis/.test(await q.textContent("[data-ki-verdeckt]")) && !/noch einmal tippen/.test(await q.textContent("[data-ki-halt]")));
+    await q.fill("#ki-auch", ""); await q.locator("#ki-auch").blur();
+    const rechnet = await q.evaluate(() => { const K = WC.kiAnfrage, echt = K.vorbereiten; let n = 0; K.vorbereiten = function () { n++; return echt.apply(this, arguments); }; const d = document.querySelector("[data-ki-anfrage] summary"); d.click(); return new Promise((r) => setTimeout(() => { document.querySelector("[data-ki-anfrage] summary").click(); setTimeout(() => { K.vorbereiten = echt; r(n); }, 300); }, 300)); });
+    ok("KI-ANFRAGE-SEITE: Neuzeichnen verdeckt nicht noch einmal", rechnet === 0 && await q.locator("[data-ki-verdeckt]").count() === 1, rechnet);
     await tippe(q, "#ki-anfrage-los", "An die KI senden (erster Tipp)");
     ok("KI-ANFRAGE-SEITE: der erste Tipp hält an — nichts ist hinausgegangen", await q.evaluate(() => window.__kiAnfragen.length) === 0 && /noch einmal tippen/.test(await q.textContent("[data-ki-halt]").catch(() => "")));
     await tippe(q, "#ki-anfrage-los", "Trotzdem senden");
@@ -920,6 +928,12 @@ try {
       await h.ctx.close();
     }
   }
+
+  /* ── Ohne Netz gleich nach dem ersten Besuch: auch die Netz-Module, die vor dem Worker geladen wurden ── */
+  { const o = await seite(1200); await o.p.goto(url); await o.p.waitForSelector("body[data-bereit]");
+    const fehlt = () => o.p.evaluate(async () => { const l = window.WC_KETTE.concat(["modules/noble-secp256k1.js"]), da = await Promise.all(l.map((d) => caches.match(d))); return l.filter((_, i) => !da[i]); });
+    let f = ["?"]; for (let i = 0; i < 40 && f.length; i++) { await o.p.waitForTimeout(250); f = await fehlt(); }
+    ok("OFFLINE: nach dem ersten Besuch liegen alle Netz-Module im Vorrat", f.length === 0, f); await o.ctx.close(); }
 
   /* ── Handy: keine waagerechte Rollbahn ── */
   const h = await seite(380);

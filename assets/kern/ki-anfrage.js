@@ -56,11 +56,26 @@
     (kunden || []).forEach(function (k) { dazu(k.name); });
     if (an.kunde && an.kunde.kunde) dazu(an.kunde.kunde.name);
     (opt.namen || []).forEach(dazu);
+    angaben(opt.auch).forEach(function (n) { if (namen.indexOf(n) < 0) namen.push(n); });   // von Hand eingetragen: auch zwei Buchstaben („Li“)
     var vorschlaege = (P.suggestNames ? P.suggestNames(text) : []).map(function (x) { return x.name; }).filter(function (n, i, l) { return l.indexOf(n) === i && namen.indexOf(n) < 0; });
     var r; try { r = WC.maske(P, text, { werte: namen, muster: MUSTER, waren: warenWoerter() }); }
     catch (_e) { return { fehler: "Der Text ließ sich nicht sicher verdecken — es geht nichts hinaus." }; }   // die Meldung könnte den Text nennen
     var leck = r.leck;
     return { text: r.text, map: r.map, gefunden: Object.keys(r.map).map(function (k) { return /^⟦(\w+)-/.exec(k)[1]; }), befunde: befunde, halt: befunde.length > 0, vorschlaege: vorschlaege, leck: leck };
+  }
+
+  /* Das Feld „Diese Angaben auch verdecken“: je Zeile, Komma oder Strichpunkt eine Angabe; Aufzählungszeichen davor zählen nicht. */
+  function angaben(text) {
+    return String(text || "").split(/[\n,;]+/).map(function (x) { return x.replace(/^\s*(?:[-–—•*]|\d+[.)])\s+/, "").trim(); }).filter(function (x, i, l) { return x.length >= 2 && l.indexOf(x) === i; });
+  }
+
+  /* Verdecken dauert bei langen Texten Sekunden, und die Seite zeichnet sich oft neu: gerechnet wird nur, wenn sich etwas geändert hat. Vor dem Senden ruft die
+     App vorbereiten() immer frisch auf (in BookLedgerPro kann inzwischen eine Person dazugekommen sein). */
+  var merker = {};
+  function gemerkt(platz, roh, an, kunden, opt) {
+    var k = JSON.stringify([roh, an.betreff, an.text, an.absender, an.kunde && an.kunde.kunde && an.kunde.kunde.name, (kunden || []).map(function (x) { return x.name; }), opt]);
+    if (merker[platz] && merker[platz].k === k) return merker[platz].v;
+    var v = WC.kiAnfrage.vorbereiten(roh, an, kunden, opt); merker[platz] = v.fehler ? null : { k: k, v: v }; return v;
   }
 
   /* „Schild Mooskamp“ → „Schild“: Vorlagen heißen manchmal nach dem Kunden, und ihre Namen gehen mit hinaus. */
@@ -141,6 +156,6 @@
       });
   }
 
-  WC.kiAnfrage = { ADRESSE: ADRESSE, MODELL: MODELL, HALT: HALT, MUSTER: MUSTER, vorbereiten: vorbereiten, vorlagenListe: vorlagenListe, ohneKunden: ohneKunden, anfrage: anfrage,
+  WC.kiAnfrage = { ADRESSE: ADRESSE, MODELL: MODELL, HALT: HALT, MUSTER: MUSTER, vorbereiten: vorbereiten, gemerkt: gemerkt, vergessen: function () { merker = {}; }, angaben: angaben, vorlagenListe: vorlagenListe, ohneKunden: ohneKunden, anfrage: anfrage,
     auswerten: auswerten, uebernehmen: uebernehmen, rufen: rufen };
 })(typeof window !== "undefined" ? window : globalThis);
