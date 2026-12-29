@@ -573,6 +573,8 @@ try {
     const verdeckt = await q.textContent("[data-ki-verdeckt]").catch(() => "");
     const PII = /Max|Beispiel|Sportverein|10234|23125|Musterstra|12345|Musterstadt|sv-beispiel/;
     ok("KI-ANFRAGE-SEITE: vor dem Senden steht der verdeckte Text da — ohne Namen, Nummern, Anschrift", verdeckt.length > 30 && /120 Stück von den Tassen/.test(verdeckt) && !PII.test(verdeckt), verdeckt);
+    const frei = await q.evaluate(() => { const roh = "12 Tassen, Rückfragen an Frau Zoraya Quendelin\nName | Größe\nMomme Birkenmoor | XL", v = WC.kiAnfrage.vorbereiten(roh, WC.anfrage.lesen(roh, WC.START, []), [], {}); return v.fehler || v.text; });
+    ok("MASKE: im Browser geladen, andere Personen im Text verdeckt", /^12 Tassen, Rückfragen an Frau ⟦/.test(frei) && !/Zoraya|Quendelin|Momme|Birkenmoor/.test(frei), frei);
     ok("KI-ANFRAGE-SEITE: die Anweisung an eine KI ist markiert", /KI-ANWEISUNG/.test(await q.textContent("[data-ki-halt]").catch(() => "")));
     await q.fill("#ki-schluessel", "sk-ant-" + "x".repeat(50));
     await tippe(q, "#ki-schluessel-setzen", "Schlüssel übernehmen");

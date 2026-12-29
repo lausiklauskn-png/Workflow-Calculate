@@ -666,9 +666,9 @@
     function los() {
       if (v.halt && S.impKiHalt !== v.text) { S.impKiHalt = v.text; zeichne(); return; }
       sag("Die KI ordnet zu …", true);
-      var senden = KI.anfrage(v.text, kat);
+      var senden = KI.anfrage(v.text, kat, S.kunden);
       KI.rufen(S.kiSchluessel, senden, window.__wcKiFetch || null).then(function (antwort) {
-        var erg = KI.auswerten(antwort, v.text, kat);
+        var erg = KI.auswerten(antwort, v.text, kat, v.map);
         if (!erg.ok) { sag(erg.grund + " Nichts geändert.", false); return; }
         var n = WC.tabelle.kiZuordnen(I.zeilen, erg.positionen);
         I.zeilen.forEach(function (z) { if (z.herkunft === "ki") z.uebernehmen = z.menge > 0; });
@@ -839,7 +839,7 @@
     if (v.fehler) { box.append(h("p", { class: "hinweis bad", text: v.fehler })); return box; }
     var meld = h("p", { class: "klein", id: "ki-meldung", hidden: true });
     function sag(t, gut) { meld.hidden = false; meld.className = "hinweis " + (gut ? "" : "bad"); meld.textContent = t; }
-    box.append(h("p", { class: "gedaempft klein", text: "Vor dem Senden: geprüft auf versteckte Befehle (Prüfkern des Auslieferungsprüfers) und verdeckt (Sage-Modul 25: Namen, E-Mail, Telefon, Anschrift, IBAN, Datum, Beträge, Kundennummer). Hinaus geht nur der Text unten und die Liste deiner Produktvorlagen — keine Preise, keine Kunden. Der Kunde wird nicht von der KI bestimmt. Übernommen wird nur, was wörtlich in der Anfrage steht." }));
+    box.append(h("p", { class: "gedaempft klein", text: "Vor dem Senden: geprüft auf versteckte Befehle (Prüfkern des Auslieferungsprüfers) und verdeckt (Namen, auch andere Personen im Text, soweit erkannt, E-Mail, Telefon, Anschrift, IBAN, Datum, Beträge, Kundennummer). Hinaus geht nur der Text unten und die Liste deiner Produktvorlagen — keine Preise, keine Kunden. Der Kunde wird nicht von der KI bestimmt. Übernommen wird nur, was wörtlich in der Anfrage steht." }));
     if (v.vorschlaege.length) box.append(h("div", { class: "band", "data-ki-vorschlaege": "" }, h("span", { class: "klein", text: "Vielleicht auch Namen — mit verdecken?" }),
       v.vorschlaege.map(function (n) { return knopf("＋ " + n, function () { S.kiNamen = S.kiNamen.concat([n]); zeichne(); }, "klein", { "data-ki-name": n }); })));
     box.append(h("p", { class: "klein" }, h("b", { text: "Geht hinaus (verdeckt):" })),
@@ -851,8 +851,8 @@
     function los() {
       if (v.halt && S.kiHalt !== v.text) { S.kiHalt = v.text; zeichne(); return; }
       sag("Die KI liest … (einige Sekunden)", true);
-      KI.rufen(S.kiSchluessel, KI.anfrage(v.text, kat), window.__wcKiFetch || null).then(function (antwort) {
-        var erg = KI.auswerten(antwort, v.text, kat);
+      KI.rufen(S.kiSchluessel, KI.anfrage(v.text, kat, S.kunden), window.__wcKiFetch || null).then(function (antwort) {
+        var erg = KI.auswerten(antwort, v.text, kat, v.map);
         if (!erg.ok) { sag(erg.grund + " Es wurde nichts übernommen.", false); return; }
         S.anfrage = KI.uebernehmen(an, erg, v.map); S.kiHalt = null;
         S.kiErgebnisAnfrage = { n: erg.positionen.length, verworfen: erg.verworfen, unklar: erg.unklar };
